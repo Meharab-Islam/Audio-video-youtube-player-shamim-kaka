@@ -39,7 +39,8 @@ class MediaActions {
     }
     bool ok = false;
     if (v.assetId != null && Platform.isAndroid) {
-      ok = await _ch.invokeMethod<bool>('rename', {
+      ok =
+          await _ch.invokeMethod<bool>('rename', {
             'id': v.assetId,
             'name': newName,
             'audio': v.isAudio,
@@ -55,9 +56,12 @@ class MediaActions {
     return newName;
   }
 
-  /// Copies a finished download into Movies/MediaPlayer or Music/MediaPlayer.
-  static Future<void> saveToLibrary(String path, String name,
-      {required bool audio}) async {
+  /// Copies a finished download into Movies/Vplayer or Music/Vplayer.
+  static Future<void> saveToLibrary(
+    String path,
+    String name, {
+    required bool audio,
+  }) async {
     if (Platform.isAndroid) {
       await _ch.invokeMethod('saveToMediaStore', {
         'path': path,

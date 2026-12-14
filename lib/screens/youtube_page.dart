@@ -53,7 +53,7 @@ class _YouTubePageState extends State<YouTubePage> {
       final r = await YouTubeService.search(q);
       if (mounted) setState(() => _results = r);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Internet connection check koro.');
+      if (mounted) setState(() => _error = 'Check your internet connection.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -80,7 +80,7 @@ class _YouTubePageState extends State<YouTubePage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: SearchField(
-            hint: 'Search ba link paste koro',
+            hint: 'Search or paste a link',
             controller: _ctrl,
             onSubmitted: (_) => _search(),
             trailing: IconButton(
@@ -119,7 +119,7 @@ class _YouTubePageState extends State<YouTubePage> {
     if (_error != null) {
       return EmptyState(
         icon: Icons.wifi_off_rounded,
-        title: 'Search hoyni',
+        title: 'Search failed',
         message: _error,
         action: FilledButton(onPressed: _search, child: const Text('Retry')),
       );
@@ -127,11 +127,11 @@ class _YouTubePageState extends State<YouTubePage> {
     if (_results.isEmpty) {
       return const EmptyState(
         icon: Icons.smart_display_rounded,
-        title: 'Ki dekhte chao?',
+        title: 'What do you want to watch?',
         message:
-            'Gaan, video ba channel er naam likhe search koro, '
-            'ba YouTube link paste koro.\n'
-            '"Audio only" dile shudhu sound cholbe, data kom lagbe.',
+            'Search for a song, video or channel, '
+            'or paste a YouTube link.\n'
+            '"Audio only" plays just the sound and uses less data.',
       );
     }
     return ListenableBuilder(

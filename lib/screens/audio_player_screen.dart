@@ -1,25 +1,21 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:volume_controller/volume_controller.dart';
 
+import '../widgets/art_image.dart';
 import '../models/video_item.dart';
-import '../services/player_open.dart';
-import '../services/settings.dart';
-import '../services/storage.dart';
-import '../services/video_library.dart';
-import '../services/youtube_service.dart';
+import '../services/music_controller.dart';
 import '../utils/format.dart';
 import '../widgets/ui.dart';
 import '../widgets/video_tile.dart';
 import 'youtube_player_screen.dart';
 
-enum _Repeat { off, all, one }
-
-/// Music player for phone audio files and YouTube (audio only).
+/// Full-screen music player. The music itself lives in [MusicController],
+/// so leaving this screen keeps it playing (mini player at the bottom).
 class AudioPlayerScreen extends StatefulWidget {
+  /// Songs to play. Empty: just show what is already playing.
   final List<VideoItem> queue;
   final int startIndex;
   const AudioPlayerScreen({
@@ -28,181 +24,94 @@ class AudioPlayerScreen extends StatefulWidget {
     this.startIndex = 0,
   });
 
+  /// Opens the player for the song that is already playing.
+  const AudioPlayerScreen.current({super.key})
+    : queue = const [],
+      startIndex = 0;
+
   @override
   State<AudioPlayerScreen> createState() => _AudioPlayerScreenState();
 }
 
 class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
-  final Player _player = Player();
-  final List<StreamSubscription> _subs = [];
-  Timer? _saveTimer;
+  final MusicController _c = MusicController.instance;
+  Player get _player => _c.player;
+  late VideoItem _last;
+  VideoItem get _item => _c.item ?? _last;
+  List<VideoItem> get _queue => _c.queue;
+  int get _index => _c.index;
+  bool get _ready => _c.ready;
+  bool get _shuffle => _c.shuffle;
+  double get _speed => _c.speed;
+  bool get _muted => _c.muted;
 
-  late List<VideoItem> _queue = List.of(widget.queue);
-  late int _index = widget.startIndex;
-  VideoItem get _item => _queue[_index];
-
-  bool _ready = false;
-  bool _completing = false;
-  bool _shuffle = false;
-  _Repeat _repeat = _Repeat.off;
-  double _speed = 1.0;
   double _volume = 0.5;
-  bool _muted = false;
   double? _dragMs;
+  bool _toolsOpen = false;
 
   @override
   void initState() {
     super.initState();
+    _last = widget.queue.isNotEmpty
+        ? widget.queue[widget.startIndex]
+        : _c.item!;
     VolumeController.instance.showSystemUI = false;
     VolumeController.instance.getVolume().then((v) {
       if (mounted) setState(() => _volume = v);
     });
-    _subs.add(
-      _player.stream.completed.listen((d) {
-        if (d) _onCompleted();
-      }),
-    );
-    _subs.add(
-      _player.stream.error.listen((e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Playback error: $e')));
-        }
-      }),
-    );
-    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _save());
-    _open();
+    _c.onYouTubeBlocked = _openOfficialPlayer;
+    _c.addListener(_onChange);
+    _c.message.addListener(_onMessage);
+    if (widget.queue.isNotEmpty) {
+      _c.start(widget.queue, widget.startIndex);
+    }
   }
 
-  Future<void> _open() async {
-    setState(() => _ready = false);
-    final v = _item;
-    String? url;
-    try {
-      url = v.isYouTube
-          ? await YouTubeService.audioUrl(v.youtubeId!)
-          : await VideoLibrary.resolvePath(v);
-    } catch (e) {
-      debugPrint('[Audio] open failed: $e');
-      if (mounted && v.isYouTube) {
-        // Direct stream blocked: hand over to the official player's
-        // audio mode, which plays it fine.
-        final yt = _queue.where((x) => x.isYouTube).toList();
-        Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) => YouTubePlayerScreen(
-              queue: yt, startIndex: yt.indexOf(v), audioOnly: true),
-        ));
-        return;
-      }
-      if (mounted) {
-        showToast(context, e.toString().replaceFirst('Exception: ', ''));
-      }
+  void _onChange() {
+    if (!mounted) return;
+    if (_c.item != null) _last = _c.item!;
+    setState(() {});
+  }
+
+  void _onMessage() {
+    final m = _c.message.value;
+    if (m != null && mounted) {
+      showToast(context, m);
+      _c.message.value = null;
     }
-    if (url == null) {
-      if (mounted) setState(() => _ready = true);
-      return;
-    }
-    final resume = resumePoint(
-      Storage.instance.positionOf(v.id),
-      v.durationSec,
-    );
-    await openAt(_player, Media(url), resume);
-    await _player.setRate(_speed);
-    await _player.play();
-    await ensureAt(_player, resume);
-    final total = _player.state.duration;
-    await Storage.instance.addToHistory(
-      v.copyWith(
-        path: v.isYouTube ? null : url,
-        durationSec: total.inSeconds > 0 ? total.inSeconds : v.durationSec,
+  }
+
+  /// Direct stream blocked: hand over to the official player's audio mode.
+  void _openOfficialPlayer(VideoItem v, List<VideoItem> yt) {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => YouTubePlayerScreen(
+          queue: yt,
+          startIndex: max(0, yt.indexWhere((e) => e.id == v.id)),
+          audioOnly: true,
+        ),
       ),
     );
-    _completing = false;
-    if (mounted) setState(() => _ready = true);
   }
 
-  void _save() {
-    if (!_ready) return;
-    Storage.instance.savePosition(
-      _item.id,
-      _player.state.position,
-      _player.state.duration,
-    );
-  }
-
-  Future<void> _onCompleted() async {
-    if (_completing) return;
-    _completing = true;
-    await Storage.instance.savePosition(
-      _item.id,
-      _player.state.duration,
-      _player.state.duration,
-    );
-    if (_repeat == _Repeat.one) {
-      _go(_index);
-    } else if (_index < _queue.length - 1 &&
-        AppSettings.instance.autoPlayNext) {
-      _go(_index + 1);
-    } else if (_repeat == _Repeat.all) {
-      _go(0);
-    }
-  }
-
-  void _go(int i) {
-    if (i < 0 || i >= _queue.length) return;
-    _save();
-    setState(() => _index = i);
-    _open();
-  }
-
-  void _seekBy(int s) {
-    final max = _player.state.duration;
-    var t = _player.state.position + Duration(seconds: s);
-    if (t < Duration.zero) t = Duration.zero;
-    if (max > Duration.zero && t > max) t = max;
-    _player.seek(t);
-  }
-
-  void _toggleShuffle() {
-    setState(() {
-      _shuffle = !_shuffle;
-      final current = _item;
-      if (_shuffle) {
-        final rest = List.of(_queue)..removeAt(_index);
-        rest.shuffle(Random());
-        _queue = [current, ...rest];
-        _index = 0;
-      } else {
-        _queue = List.of(widget.queue);
-        _index = _queue.indexWhere((e) => e.id == current.id);
-      }
-    });
-  }
+  void _go(int i) => _c.go(i);
+  void _seekBy(int s) => _c.seekBy(s);
+  void _toggleShuffle() => _c.toggleShuffle();
+  void _toggleMute() => _c.toggleMute();
 
   Future<void> _setVolume(double v) async {
-    setState(() {
-      _volume = v.clamp(0.0, 1.0);
-      if (_muted && _volume > 0) {
-        _muted = false;
-        _player.setVolume(100);
-      }
-    });
+    setState(() => _volume = v.clamp(0.0, 1.0));
+    if (_volume > 0) _c.unmute();
     await VolumeController.instance.setVolume(_volume);
-  }
-
-  void _toggleMute() {
-    setState(() => _muted = !_muted);
-    _player.setVolume(_muted ? 0 : 100);
   }
 
   @override
   void dispose() {
-    _save();
-    _saveTimer?.cancel();
-    for (final s in _subs) {
-      s.cancel();
-    }
-    _player.dispose();
+    _c.save();
+    _c.removeListener(_onChange);
+    _c.message.removeListener(_onMessage);
+    if (_c.onYouTubeBlocked == _openOfficialPlayer) _c.onYouTubeBlocked = null;
     VolumeController.instance.showSystemUI = true;
     super.dispose();
   }
@@ -271,6 +180,31 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                   ],
                 ),
               ),
+              // "More" at the top; sound, speed etc. slide to the right
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
+                child: Row(
+                  children: [
+                    _MorePill(
+                      open: _toolsOpen,
+                      onTap: () => setState(() => _toolsOpen = !_toolsOpen),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedSize(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.centerLeft,
+                          child: _toolsOpen
+                              ? _buildTools(scheme)
+                              : const SizedBox(height: 52),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -301,7 +235,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: _item.thumbUrl != null
-                              ? Image.network(
+                              ? ArtImage(
                                   _item.thumbUrl!.replaceAll(
                                     'mqdefault',
                                     'hqdefault',
@@ -426,15 +360,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                             IconButton(
                               iconSize: 40,
                               icon: const Icon(Icons.skip_previous_rounded),
-                              onPressed: () {
-                                // Restart if >3s in, else previous track.
-                                if (_player.state.position.inSeconds > 3 ||
-                                    _index == 0) {
-                                  _player.seek(Duration.zero);
-                                } else {
-                                  _go(_index - 1);
-                                }
-                              },
+                              onPressed: _c.previous,
                             ),
                             SizedBox(
                               width: 78,
@@ -447,7 +373,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                                       shadowColor: scheme.primary,
                                       child: InkWell(
                                         customBorder: const CircleBorder(),
-                                        onTap: _player.playOrPause,
+                                        onTap: _c.playOrPause,
                                         child: Icon(
                                           snap.data == true
                                               ? Icons.pause_rounded
@@ -472,72 +398,19 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
                             IconButton(
                               tooltip: 'Repeat',
                               icon: Icon(
-                                _repeat == _Repeat.one
+                                _c.repeat == MusicRepeat.one
                                     ? Icons.repeat_one_rounded
                                     : Icons.repeat_rounded,
-                                color: _repeat == _Repeat.off
+                                color: _c.repeat == MusicRepeat.off
                                     ? null
                                     : scheme.primary,
                               ),
-                              onPressed: () => setState(
-                                () => _repeat =
-                                    _Repeat.values[(_repeat.index + 1) %
-                                        _Repeat.values.length],
-                              ),
+                              onPressed: _c.cycleRepeat,
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 14),
-                      // -10 / speed / +10 / volume
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.replay_10_rounded),
-                            onPressed: () => _seekBy(-10),
-                          ),
-                          PopupMenuButton<double>(
-                            tooltip: 'Speed',
-                            onSelected: (s) {
-                              setState(() => _speed = s);
-                              _player.setRate(s);
-                            },
-                            itemBuilder: (_) => [
-                              for (final s in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
-                                PopupMenuItem(value: s, child: Text('${s}x')),
-                            ],
-                            child: Tag('${_speed}x', icon: Icons.speed_rounded),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.forward_10_rounded),
-                            onPressed: () => _seekBy(10),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            icon: Icon(
-                              _muted || _volume == 0
-                                  ? Icons.volume_off_rounded
-                                  : Icons.volume_down_rounded,
-                            ),
-                            onPressed: _toggleMute,
-                          ),
-                          Expanded(
-                            child: SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                trackHeight: 3,
-                                overlayShape: SliderComponentShape.noOverlay,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 6,
-                                ),
-                              ),
-                              child: Slider(
-                                value: _muted ? 0 : _volume,
-                                onChanged: _setVolume,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                       const SizedBox(height: 16),
                     ],
                   ),
@@ -546,6 +419,65 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildTools(ColorScheme scheme) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(left: 6),
+      child: Row(
+        children: [
+          _AudioTool(
+            icon: _muted || _volume == 0
+                ? Icons.volume_off_rounded
+                : Icons.volume_up_rounded,
+            label: _muted ? 'Unmute' : 'Sound',
+            active: _muted,
+            onTap: _toggleMute,
+          ),
+          SizedBox(
+            width: 120,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                overlayShape: SliderComponentShape.noOverlay,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              ),
+              child: Slider(value: _muted ? 0 : _volume, onChanged: _setVolume),
+            ),
+          ),
+          const SizedBox(width: 6),
+          PopupMenuButton<double>(
+            tooltip: 'Speed',
+            onSelected: _c.setSpeed,
+            itemBuilder: (_) => [
+              for (final s in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
+                PopupMenuItem(value: s, child: Text('${s}x')),
+            ],
+            child: _AudioTool(
+              icon: Icons.speed_rounded,
+              label: _speed == 1.0 ? 'Speed' : '${_speed}x',
+              active: _speed != 1.0,
+            ),
+          ),
+          _AudioTool(
+            icon: Icons.replay_10_rounded,
+            label: '-10s',
+            onTap: () => _seekBy(-10),
+          ),
+          _AudioTool(
+            icon: Icons.forward_10_rounded,
+            label: '+10s',
+            onTap: () => _seekBy(10),
+          ),
+          _AudioTool(
+            icon: Icons.queue_music_rounded,
+            label: 'Queue',
+            onTap: _showQueue,
+          ),
+        ],
       ),
     );
   }
@@ -582,5 +514,103 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
         ),
       ),
     );
+  }
+}
+
+class _MorePill extends StatelessWidget {
+  final bool open;
+  final VoidCallback onTap;
+  const _MorePill({required this.open, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
+    return Material(
+      color: open ? s.primary : s.primaryContainer,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                open ? Icons.close_rounded : Icons.tune_rounded,
+                size: 18,
+                color: open ? s.onPrimary : s.onPrimaryContainer,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                open ? 'Close' : 'More',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: open ? s.onPrimary : s.onPrimaryContainer,
+                ),
+              ),
+              AnimatedRotation(
+                turns: open ? 0.5 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: open ? s.onPrimary : s.onPrimaryContainer,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AudioTool extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool active;
+  const _AudioTool({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.active = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
+    final c = active ? s.primary : s.onSurface;
+    final body = SizedBox(
+      width: 58,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: c, size: 22),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: active ? s.primary : s.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return onTap == null
+        ? body
+        : InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: body,
+          );
   }
 }

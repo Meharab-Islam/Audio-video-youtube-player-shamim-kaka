@@ -28,6 +28,7 @@ class Storage extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
     _history = _decodeList(_prefs.getString(_kHistory))
         .map((e) => VideoItem.fromJson(e))
+        .where((v) => !v.isWhatsApp)
         .toList();
     final pos = _prefs.getString(_kPositions);
     if (pos != null) {
@@ -36,6 +37,9 @@ class Storage extends ChangeNotifier {
     _playlists = _decodeList(_prefs.getString(_kPlaylists))
         .map((e) => Playlist.fromJson(e))
         .toList();
+    for (final p in _playlists) {
+      p.videos.removeWhere((v) => v.isWhatsApp);
+    }
   }
 
   List<Map<String, dynamic>> _decodeList(String? raw) {
@@ -50,8 +54,8 @@ class Storage extends ChangeNotifier {
 
   Future<void> savePosition(String id, Duration pos, Duration total) async {
     // Finished (or nearly) -> next time start from the beginning.
-    final done = total > Duration.zero &&
-        pos >= total - const Duration(seconds: 3);
+    final done =
+        total > Duration.zero && pos >= total - const Duration(seconds: 3);
     if (done) {
       _positions.remove(id);
     } else {
@@ -63,6 +67,7 @@ class Storage extends ChangeNotifier {
 
   // ---------- History ----------
   Future<void> addToHistory(VideoItem v) async {
+    if (v.isWhatsApp) return;
     _history.removeWhere((e) => e.id == v.id);
     _history.insert(0, v);
     if (_history.length > _maxHistory) {
@@ -83,7 +88,9 @@ class Storage extends ChangeNotifier {
 
   Future<void> _saveHistory() async {
     await _prefs.setString(
-        _kHistory, jsonEncode(_history.map((e) => e.toJson()).toList()));
+      _kHistory,
+      jsonEncode(_history.map((e) => e.toJson()).toList()),
+    );
     notifyListeners();
   }
 
@@ -156,7 +163,9 @@ class Storage extends ChangeNotifier {
 
   Future<void> _savePlaylists() async {
     await _prefs.setString(
-        _kPlaylists, jsonEncode(_playlists.map((e) => e.toJson()).toList()));
+      _kPlaylists,
+      jsonEncode(_playlists.map((e) => e.toJson()).toList()),
+    );
     notifyListeners();
   }
 }

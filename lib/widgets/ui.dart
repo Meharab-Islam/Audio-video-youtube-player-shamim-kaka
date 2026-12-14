@@ -5,14 +5,16 @@ import 'package:flutter/material.dart';
 void showToast(BuildContext context, String msg, {SnackBarAction? action}) {
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
-    content: Text(msg),
-    action: action,
-    duration: const Duration(seconds: 3),
-    // Snackbars with an action never auto-hide while accessibility
-    // services run; keep them short-lived anyway.
-    persist: false,
-  ));
+  m.showSnackBar(
+    SnackBar(
+      content: Text(msg),
+      action: action,
+      duration: const Duration(seconds: 3),
+      // Snackbars with an action never auto-hide while accessibility
+      // services run; keep them short-lived anyway.
+      persist: false,
+    ),
+  );
 }
 
 /// Big page title used at the top of each tab.
@@ -20,8 +22,12 @@ class PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final List<Widget> actions;
-  const PageHeader(this.title,
-      {super.key, this.subtitle, this.actions = const []});
+  const PageHeader(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.actions = const [],
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -37,9 +43,12 @@ class PageHeader extends StatelessWidget {
               children: [
                 Text(title, style: t.textTheme.headlineMedium),
                 if (subtitle != null)
-                  Text(subtitle!,
-                      style: t.textTheme.bodyMedium
-                          ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  Text(
+                    subtitle!,
+                    style: t.textTheme.bodyMedium?.copyWith(
+                      color: t.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -56,12 +65,13 @@ class CircleAction extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
   final Widget? badge;
-  const CircleAction(
-      {super.key,
-      required this.icon,
-      required this.tooltip,
-      this.onTap,
-      this.badge});
+  const CircleAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+    this.badge,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -97,9 +107,12 @@ class SectionHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title,
-                style: t.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800)),
+            child: Text(
+              title,
+              style: t.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
           ?trailing,
         ],
@@ -114,12 +127,13 @@ class PillButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool selected;
-  const PillButton(
-      {super.key,
-      required this.icon,
-      required this.label,
-      this.onTap,
-      this.selected = false});
+  const PillButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.selected = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -142,9 +156,14 @@ class PillButton extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: fg),
                 const SizedBox(width: 6),
-                Text(label,
-                    style: TextStyle(
-                        color: fg, fontWeight: FontWeight.w600, fontSize: 13)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
               ],
             ),
           ),
@@ -160,12 +179,13 @@ class EmptyState extends StatelessWidget {
   final String title;
   final String? message;
   final Widget? action;
-  const EmptyState(
-      {super.key,
-      required this.icon,
-      required this.title,
-      this.message,
-      this.action});
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.message,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -187,15 +207,21 @@ class EmptyState extends StatelessWidget {
               child: Icon(icon, size: 40, color: s.onPrimaryContainer),
             ),
             const SizedBox(height: 20),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: t.textTheme.titleLarge),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: t.textTheme.titleLarge,
+            ),
             if (message != null) ...[
               const SizedBox(height: 8),
-              Text(message!,
-                  textAlign: TextAlign.center,
-                  style: t.textTheme.bodyMedium
-                      ?.copyWith(color: s.onSurfaceVariant, height: 1.45)),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: t.textTheme.bodyMedium?.copyWith(
+                  color: s.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],
           ],
@@ -212,13 +238,14 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final Widget? trailing;
-  const SearchField(
-      {super.key,
-      required this.hint,
-      this.controller,
-      this.onChanged,
-      this.onSubmitted,
-      this.trailing});
+  const SearchField({
+    super.key,
+    required this.hint,
+    this.controller,
+    this.onChanged,
+    this.onSubmitted,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +253,9 @@ class SearchField extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
-      textInputAction:
-          onSubmitted != null ? TextInputAction.search : TextInputAction.done,
+      textInputAction: onSubmitted != null
+          ? TextInputAction.search
+          : TextInputAction.done,
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
       decoration: InputDecoration(
         hintText: hint,
@@ -260,11 +288,14 @@ class Tag extends StatelessWidget {
             Icon(icon, size: 12, color: s.onPrimaryContainer),
             const SizedBox(width: 4),
           ],
-          Text(text,
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: s.onPrimaryContainer)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: s.onPrimaryContainer,
+            ),
+          ),
         ],
       ),
     );

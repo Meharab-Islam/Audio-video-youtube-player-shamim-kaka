@@ -28,29 +28,38 @@ class VideoItem {
   bool get isAudio => kind == MediaKind.audio;
   bool get isYouTube => kind == MediaKind.youtube;
 
+  /// WhatsApp files (PTT-/AUD-/VID-/IMG-yyyymmdd-WAnnnn) are kept out of
+  /// the app everywhere: lists, history and playlists.
+  static final _waName = RegExp(
+    r'^(ptt|aud|vid|img|doc)-\d{8}-wa\d+',
+    caseSensitive: false,
+  );
+  static bool isWhatsAppName(String name) => _waName.hasMatch(name);
+  bool get isWhatsApp => !isYouTube && isWhatsAppName(title);
+
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'path': path,
-        'assetId': assetId,
-        'youtubeId': youtubeId,
-        'thumbUrl': thumbUrl,
-        'author': author,
-        'kind': kind.name,
-        'durationSec': durationSec,
-      };
+    'id': id,
+    'title': title,
+    'path': path,
+    'assetId': assetId,
+    'youtubeId': youtubeId,
+    'thumbUrl': thumbUrl,
+    'author': author,
+    'kind': kind.name,
+    'durationSec': durationSec,
+  };
 
   factory VideoItem.fromJson(Map<String, dynamic> j) => VideoItem(
-        id: j['id'] as String,
-        title: j['title'] as String? ?? 'Video',
-        path: j['path'] as String?,
-        assetId: j['assetId'] as String?,
-        youtubeId: j['youtubeId'] as String?,
-        thumbUrl: j['thumbUrl'] as String?,
-        author: j['author'] as String?,
-        kind: MediaKind.values.asNameMap()[j['kind']] ?? MediaKind.video,
-        durationSec: j['durationSec'] as int? ?? 0,
-      );
+    id: j['id'] as String,
+    title: j['title'] as String? ?? 'Video',
+    path: j['path'] as String?,
+    assetId: j['assetId'] as String?,
+    youtubeId: j['youtubeId'] as String?,
+    thumbUrl: j['thumbUrl'] as String?,
+    author: j['author'] as String?,
+    kind: MediaKind.values.asNameMap()[j['kind']] ?? MediaKind.video,
+    durationSec: j['durationSec'] as int? ?? 0,
+  );
 
   VideoItem copyWith({String? path, int? durationSec, String? title}) =>
       VideoItem(
@@ -71,17 +80,17 @@ class Playlist {
   final List<VideoItem> videos;
 
   Playlist({required this.name, List<VideoItem>? videos})
-      : videos = videos ?? [];
+    : videos = videos ?? [];
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'videos': videos.map((v) => v.toJson()).toList(),
-      };
+    'name': name,
+    'videos': videos.map((v) => v.toJson()).toList(),
+  };
 
   factory Playlist.fromJson(Map<String, dynamic> j) => Playlist(
-        name: j['name'] as String,
-        videos: (j['videos'] as List)
-            .map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-      );
+    name: j['name'] as String,
+    videos: (j['videos'] as List)
+        .map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList(),
+  );
 }

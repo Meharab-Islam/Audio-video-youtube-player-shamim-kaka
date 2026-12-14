@@ -29,11 +29,11 @@ class DownloadsScreen extends StatelessWidget {
         body: dm.tasks.isEmpty
             ? const EmptyState(
                 icon: Icons.download_rounded,
-                title: 'Kono download nei',
+                title: 'No downloads yet',
                 message:
-                    'YouTube video er ⋮ menu ba watch page theke '
-                    '"Download" chapo. File gulo Movies/MediaPlayer ar '
-                    'Music/MediaPlayer folder e save hobe.',
+                    'Tap Download in the ⋮ menu of a YouTube video or on its watch page. '
+                    'Files are saved in Movies/Vplayer and '
+                    'Music/Vplayer.',
               )
             : ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

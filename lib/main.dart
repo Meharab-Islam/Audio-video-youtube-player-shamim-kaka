@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'screens/home_screen.dart';
+import 'services/artwork.dart';
+import 'services/background_audio.dart';
 import 'services/settings.dart';
 import 'services/storage.dart';
 
@@ -11,6 +13,8 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
   await Storage.instance.init();
   await AppSettings.instance.init();
+  await BackgroundAudio.init();
+  await Artwork.init();
   AppSettings.instance.applySystemUi();
   // The app is portrait only; just the video players turn sideways.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -51,7 +55,7 @@ class _MediaAppState extends State<MediaApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) => MaterialApp(
-        title: 'Media Player',
+        title: 'Vplayer',
         debugShowCheckedModeBanner: false,
         themeMode: s.themeMode,
         theme: s.theme(Brightness.light),

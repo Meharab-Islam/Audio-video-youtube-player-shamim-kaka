@@ -37,12 +37,14 @@ class SettingsScreen extends StatelessWidget {
                           (
                             ThemeMode.system,
                             Icons.brightness_auto_rounded,
-                            'System'
+                            'System',
                           ),
                         ])
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
                               child: _ModeCard(
                                 icon: m.$2,
                                 label: m.$3,
@@ -56,9 +58,12 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                    child: Text('Accent color',
-                        style: t.textTheme.labelLarge
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    child: Text(
+                      'Accent color',
+                      style: t.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
@@ -79,8 +84,8 @@ class SettingsScreen extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: s.seed.toARGB32() ==
-                                            e.value.toARGB32()
+                                    color:
+                                        s.seed.toARGB32() == e.value.toARGB32()
                                         ? e.value
                                         : Colors.transparent,
                                     width: 2.5,
@@ -88,11 +93,15 @@ class SettingsScreen extends StatelessWidget {
                                 ),
                                 child: Container(
                                   decoration: BoxDecoration(
-                                      color: e.value, shape: BoxShape.circle),
-                                  child: s.seed.toARGB32() ==
-                                          e.value.toARGB32()
-                                      ? const Icon(Icons.check_rounded,
-                                          color: Colors.white, size: 20)
+                                    color: e.value,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: s.seed.toARGB32() == e.value.toARGB32()
+                                      ? const Icon(
+                                          Icons.check_rounded,
+                                          color: Colors.white,
+                                          size: 20,
+                                        )
                                       : null,
                                 ),
                               ),
@@ -104,7 +113,7 @@ class SettingsScreen extends StatelessWidget {
                   _SwitchRow(
                     icon: Icons.fullscreen_rounded,
                     title: 'Full screen app',
-                    subtitle: 'Status bar ar navigation bar hide thakbe',
+                    subtitle: 'Hides the status bar and navigation bar',
                     value: s.fullScreen,
                     onChanged: s.setFullScreen,
                   ),
@@ -116,14 +125,14 @@ class SettingsScreen extends StatelessWidget {
                   _SwitchRow(
                     icon: Icons.skip_next_rounded,
                     title: 'Auto play next',
-                    subtitle: 'Ekta shesh hole porer ta nije chalu hobe',
+                    subtitle: 'Plays the next item automatically when one ends',
                     value: s.autoPlayNext,
                     onChanged: s.setAutoPlayNext,
                   ),
                   _SwitchRow(
                     icon: Icons.brightness_6_rounded,
                     title: 'Remember brightness',
-                    subtitle: 'Player er brightness mone rakhbe',
+                    subtitle: 'Remembers the player brightness',
                     value: s.rememberBrightness,
                     onChanged: s.setRememberBrightness,
                   ),
@@ -132,13 +141,26 @@ class SettingsScreen extends StatelessWidget {
               _Group(
                 title: 'Gestures',
                 children: const [
-                  _InfoRow(Icons.light_mode_outlined,
-                      'Bam pashe upore / niche swipe', 'Brightness'),
-                  _InfoRow(Icons.volume_up_outlined,
-                      'Dan pashe upore / niche swipe', 'Volume'),
-                  _InfoRow(Icons.swap_horiz_rounded, 'Pashe swipe', 'Seek'),
-                  _InfoRow(Icons.touch_app_outlined, 'Double tap dan / bam',
-                      '+10s / −10s'),
+                  _InfoRow(
+                    Icons.light_mode_outlined,
+                    'Swipe up / down on the left side',
+                    'Brightness',
+                  ),
+                  _InfoRow(
+                    Icons.volume_up_outlined,
+                    'Swipe up / down on the right side',
+                    'Volume',
+                  ),
+                  _InfoRow(
+                    Icons.swap_horiz_rounded,
+                    'Swipe left / right',
+                    'Seek',
+                  ),
+                  _InfoRow(
+                    Icons.touch_app_outlined,
+                    'Double tap right / left',
+                    '+10s / −10s',
+                  ),
                   _InfoRow(Icons.speed_rounded, 'Long press', '2x speed'),
                 ],
               ),
@@ -146,11 +168,17 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Data',
                 children: [
                   ListTile(
-                    leading: Icon(Icons.delete_sweep_rounded,
-                        color: scheme.error),
-                    title: Text('Clear watch history',
-                        style: TextStyle(
-                            color: scheme.error, fontWeight: FontWeight.w600)),
+                    leading: Icon(
+                      Icons.delete_sweep_rounded,
+                      color: scheme.error,
+                    ),
+                    title: Text(
+                      'Clear watch history',
+                      style: TextStyle(
+                        color: scheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     onTap: () async {
                       await Storage.instance.clearHistory();
                       if (context.mounted) {
@@ -183,11 +211,14 @@ class _Group extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-            child: Text(title.toUpperCase(),
-                style: t.textTheme.labelMedium?.copyWith(
-                    color: t.colorScheme.primary,
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w800)),
+            child: Text(
+              title.toUpperCase(),
+              style: t.textTheme.labelMedium?.copyWith(
+                color: t.colorScheme.primary,
+                letterSpacing: 1.2,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
           Card(
             clipBehavior: Clip.antiAlias,
@@ -207,11 +238,12 @@ class _ModeCard extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  const _ModeCard(
-      {required this.icon,
-      required this.label,
-      required this.selected,
-      required this.onTap});
+  const _ModeCard({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +253,9 @@ class _ModeCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-            color: selected ? s.primary : Colors.transparent, width: 1.5),
+          color: selected ? s.primary : Colors.transparent,
+          width: 1.5,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -230,13 +264,18 @@ class _ModeCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Column(
             children: [
-              Icon(icon,
-                  color: selected ? s.onPrimaryContainer : s.onSurfaceVariant),
+              Icon(
+                icon,
+                color: selected ? s.onPrimaryContainer : s.onSurfaceVariant,
+              ),
               const SizedBox(height: 6),
-              Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: selected ? s.onPrimaryContainer : s.onSurface)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: selected ? s.onPrimaryContainer : s.onSurface,
+                ),
+              ),
             ],
           ),
         ),
@@ -251,21 +290,22 @@ class _SwitchRow extends StatelessWidget {
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
-  const _SwitchRow(
-      {required this.icon,
-      required this.title,
-      required this.subtitle,
-      required this.value,
-      required this.onChanged});
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
-        secondary: Icon(icon),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle),
-        value: value,
-        onChanged: onChanged,
-      );
+    secondary: Icon(icon),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+    subtitle: Text(subtitle),
+    value: value,
+    onChanged: onChanged,
+  );
 }
 
 class _InfoRow extends StatelessWidget {
@@ -281,8 +321,10 @@ class _InfoRow extends StatelessWidget {
       dense: true,
       leading: Icon(icon),
       title: Text(what),
-      trailing: Text(does,
-          style: TextStyle(color: s.primary, fontWeight: FontWeight.w700)),
+      trailing: Text(
+        does,
+        style: TextStyle(color: s.primary, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }

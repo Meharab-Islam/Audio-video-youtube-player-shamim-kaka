@@ -7,6 +7,7 @@ import '../services/download_manager.dart';
 import '../services/storage.dart';
 import '../services/video_library.dart';
 import '../utils/format.dart';
+import '../widgets/mini_player.dart';
 import '../widgets/ui.dart';
 import '../widgets/video_tile.dart';
 import 'audio_page.dart';
@@ -28,11 +29,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _titles = ['Videos', 'Music', 'YouTube', 'History', 'Playlists'];
   static const _subtitles = [
-    'Phone er sob video',
-    'Tomar gaan ar audio',
+    'All videos on your phone',
+    'Your songs and audio',
     'Search, play, download',
-    'Jekhane chere chile',
-    'Nijer banano list',
+    'Pick up where you left off',
+    'Your own lists',
   ];
 
   Future<void> _openFile() async {
@@ -40,7 +41,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final f = res.firstOrNull;
     if (f?.path == null || !mounted) return;
     const audioExt = {
-      'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'opus', 'wma', 'amr', 'mka'
+      'mp3',
+      'm4a',
+      'aac',
+      'wav',
+      'flac',
+      'ogg',
+      'opus',
+      'wma',
+      'amr',
+      'mka',
     };
     final isAudio = audioExt.contains(f!.extension?.toLowerCase());
     final v = VideoItem(
@@ -84,47 +94,63 @@ class _HomeScreenState extends State<HomeScreen> {
                       tooltip: 'Downloads',
                       badge: n > 0 ? Text('$n') : null,
                       onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const DownloadsScreen())),
+                        MaterialPageRoute(
+                          builder: (_) => const DownloadsScreen(),
+                        ),
+                      ),
                     );
                   },
                 ),
                 CircleAction(
                   icon: Icons.tune_rounded,
                   tooltip: 'Settings',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const SettingsScreen())),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  ),
                 ),
               ],
             ),
-            Expanded(child: IndexedStack(index: _tab, children: pages)),
+            Expanded(
+              child: IndexedStack(index: _tab, children: pages),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.video_library_outlined),
-              selectedIcon: Icon(Icons.video_library_rounded),
-              label: 'Videos'),
-          NavigationDestination(
-              icon: Icon(Icons.library_music_outlined),
-              selectedIcon: Icon(Icons.library_music_rounded),
-              label: 'Music'),
-          NavigationDestination(
-              icon: Icon(Icons.smart_display_outlined),
-              selectedIcon: Icon(Icons.smart_display_rounded),
-              label: 'YouTube'),
-          NavigationDestination(
-              icon: Icon(Icons.history_rounded),
-              selectedIcon: Icon(Icons.history_toggle_off_rounded),
-              label: 'History'),
-          NavigationDestination(
-              icon: Icon(Icons.queue_music_outlined),
-              selectedIcon: Icon(Icons.queue_music_rounded),
-              label: 'Playlists'),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const MiniPlayer(),
+          NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.video_library_outlined),
+                selectedIcon: Icon(Icons.video_library_rounded),
+                label: 'Videos',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.library_music_outlined),
+                selectedIcon: Icon(Icons.library_music_rounded),
+                label: 'Music',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.smart_display_outlined),
+                selectedIcon: Icon(Icons.smart_display_rounded),
+                label: 'YouTube',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.history_rounded),
+                selectedIcon: Icon(Icons.history_toggle_off_rounded),
+                label: 'History',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.queue_music_outlined),
+                selectedIcon: Icon(Icons.queue_music_rounded),
+                label: 'Playlists',
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -180,8 +206,8 @@ class _VideosPageState extends State<_VideosPage> {
     if (_denied) {
       return EmptyState(
         icon: Icons.lock_outline_rounded,
-        title: 'Permission dorkar',
-        message: 'Phone er video dekhate storage permission dao.',
+        title: 'Permission needed',
+        message: 'Allow storage access to show your videos.',
         action: Column(
           children: [
             FilledButton(
@@ -197,8 +223,10 @@ class _VideosPageState extends State<_VideosPage> {
     final filtered = _query.isEmpty
         ? _videos
         : _videos
-            .where((v) => v.title.toLowerCase().contains(_query.toLowerCase()))
-            .toList();
+              .where(
+                (v) => v.title.toLowerCase().contains(_query.toLowerCase()),
+              )
+              .toList();
 
     return ListenableBuilder(
       listenable: Storage.instance,
@@ -247,11 +275,11 @@ class _VideosPageState extends State<_VideosPage> {
                   sliver: SliverGrid.builder(
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 1.45,
-                    ),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 1.45,
+                        ),
                     itemCount: _folders.length,
                     itemBuilder: (_, i) => _FolderCard(_folders[i]),
                   ),
@@ -261,7 +289,7 @@ class _VideosPageState extends State<_VideosPage> {
                   hasScrollBody: false,
                   child: EmptyState(
                     icon: Icons.videocam_off_rounded,
-                    title: 'Kono video paoa jayni',
+                    title: 'No videos found',
                   ),
                 )
               else
@@ -313,7 +341,10 @@ class ContinueCard extends StatelessWidget {
               children: [
                 LayoutBuilder(
                   builder: (_, c) => VideoThumb(
-                      video: video, width: c.maxWidth, height: c.maxHeight),
+                    video: video,
+                    width: c.maxWidth,
+                    height: c.maxHeight,
+                  ),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
@@ -329,18 +360,23 @@ class ContinueCard extends StatelessWidget {
                   left: 16,
                   top: 14,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: s.primary,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('CONTINUE',
-                        style: TextStyle(
-                            color: s.onPrimary,
-                            fontSize: 11,
-                            letterSpacing: 1,
-                            fontWeight: FontWeight.w800)),
+                    child: Text(
+                      'CONTINUE',
+                      style: TextStyle(
+                        color: s.onPrimary,
+                        fontSize: 11,
+                        letterSpacing: 1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
                 Positioned(
@@ -350,22 +386,27 @@ class ContinueCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(video.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              height: 1.25,
-                              fontWeight: FontWeight.w700)),
+                      Text(
+                        video.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         saved > Duration.zero && total > Duration.zero
-                            ? '${formatDuration(saved)} dekha  •  '
-                                '${formatDuration(left)} baki'
-                            : (video.author ?? 'Abar dekho'),
+                            ? '${formatDuration(saved)} watched  •  '
+                                  '${formatDuration(left)} left'
+                            : (video.author ?? 'Watch again'),
                         style: const TextStyle(
-                            color: Colors.white70, fontSize: 12.5),
+                          color: Colors.white70,
+                          fontSize: 12.5,
+                        ),
                       ),
                     ],
                   ),
@@ -381,12 +422,16 @@ class ContinueCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                            color: s.primary.withValues(alpha: 0.5),
-                            blurRadius: 18)
+                          color: s.primary.withValues(alpha: 0.5),
+                          blurRadius: 18,
+                        ),
                       ],
                     ),
-                    child: Icon(Icons.play_arrow_rounded,
-                        color: s.onPrimary, size: 32),
+                    child: Icon(
+                      Icons.play_arrow_rounded,
+                      color: s.onPrimary,
+                      size: 32,
+                    ),
                   ),
                 ),
                 if (progress > 0)
@@ -420,9 +465,9 @@ class _FolderCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => _FolderPage(folder),
-        )),
+        onTap: () =>
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => _FolderPage(folder))),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -438,16 +483,22 @@ class _FolderCard extends StatelessWidget {
                 child: Icon(Icons.folder_rounded, color: s.onPrimaryContainer),
               ),
               const Spacer(),
-              Text(folder.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700)),
+              Text(
+                folder.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               FutureBuilder<int>(
                 future: folder.assetCountAsync,
-                builder: (_, snap) => Text('${snap.data ?? '–'} videos',
-                    style: t.textTheme.bodySmall
-                        ?.copyWith(color: s.onSurfaceVariant)),
+                builder: (_, snap) => Text(
+                  '${snap.data ?? '–'} videos',
+                  style: t.textTheme.bodySmall?.copyWith(
+                    color: s.onSurfaceVariant,
+                  ),
+                ),
               ),
             ],
           ),
@@ -484,7 +535,9 @@ class _FolderPageState extends State<_FolderPage> {
           final vids = snap.data!;
           if (vids.isEmpty) {
             return const EmptyState(
-                icon: Icons.folder_off_rounded, title: 'Folder khali');
+              icon: Icons.folder_off_rounded,
+              title: 'This folder is empty',
+            );
           }
           return ListenableBuilder(
             listenable: Storage.instance,
@@ -518,9 +571,10 @@ class _HistoryPage extends StatelessWidget {
         if (h.isEmpty) {
           return const EmptyState(
             icon: Icons.history_rounded,
-            title: 'History khali',
-            message: 'Ja dekhbe ba shunbe, sob ekhane thakbe. '
-                'Tap korlei jekhane chere chile sekhan theke cholbe.',
+            title: 'No history yet',
+            message:
+                'Everything you watch or listen to shows up here. '
+                'Tap an item to continue where you left off.',
           );
         }
         return CustomScrollView(
@@ -536,14 +590,16 @@ class _HistoryPage extends StatelessWidget {
                       context: context,
                       builder: (ctx) => AlertDialog(
                         icon: const Icon(Icons.delete_sweep_rounded),
-                        title: const Text('Sob history muche felbe?'),
+                        title: const Text('Clear all history?'),
                         actions: [
                           TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Cancel')),
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Cancel'),
+                          ),
                           FilledButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Clear')),
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Clear'),
+                          ),
                         ],
                       ),
                     );
@@ -561,7 +617,9 @@ class _HistoryPage extends StatelessWidget {
                   onTap: () => openMedia(context, [h[i]], 0),
                   extraMenu: const [
                     PopupMenuItem(
-                        value: 'remove', child: Text('Remove from history')),
+                      value: 'remove',
+                      child: Text('Remove from history'),
+                    ),
                   ],
                   onMenu: (v) {
                     if (v == 'remove') storage.removeFromHistory(h[i].id);

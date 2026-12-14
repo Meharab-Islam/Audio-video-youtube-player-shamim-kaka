@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/video_item.dart';
+import 'artwork.dart';
 import 'media_actions.dart';
+import 'newpipe.dart';
 import 'youtube_service.dart';
 
 enum DownloadStatus { running, done, failed, cancelled }
@@ -27,7 +29,7 @@ class DownloadTask {
 }
 
 /// Downloads YouTube videos / audio and saves them into the phone's
-/// Movies/MediaPlayer or Music/MediaPlayer folder.
+/// Movies/Vplayer or Music/Vplayer folder.
 class DownloadManager extends ChangeNotifier {
   DownloadManager._();
   static final DownloadManager instance = DownloadManager._();
@@ -41,54 +43,68 @@ class DownloadManager extends ChangeNotifier {
     final task = DownloadTask(v, audioOnly);
     tasks.insert(0, task);
     notifyListeners();
-    File? tmp;
+    final temps = <File>[];
     try {
-      final (info, stream) = await YouTubeService.downloadStream(v.youtubeId!,
-          audioOnly: audioOnly);
-      task.total = info.size.totalBytes;
-      final ext = audioOnly && info.container.name == 'mp4'
-          ? 'm4a'
-          : info.container.name;
+      final src = await YouTubeService.downloadSource(
+        v.youtubeId!,
+        audioOnly: audioOnly,
+      );
+      task.total = src.total;
       final safe = v.title
-          .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+          .replaceAll(RegExp(r'[\\/:*?"<>|#]'), '_')
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
-      final name = '${safe.length > 80 ? safe.substring(0, 80) : safe}.$ext';
+      final name =
+          '${safe.length > 80 ? safe.substring(0, 80) : safe}.${src.ext}';
 
       final dir = await getTemporaryDirectory();
-      tmp = File('${dir.path}/dl_${DateTime.now().millisecondsSinceEpoch}.$ext');
-      final sink = tmp.openWrite();
-      final done = task._done = Completer<void>();
-      var lastNotify = DateTime.now();
-      task._sub = stream.listen(
-        (chunk) {
-          sink.add(chunk);
-          task.received += chunk.length;
-          final now = DateTime.now();
-          if (now.difference(lastNotify).inMilliseconds > 250) {
-            lastNotify = now;
-            notifyListeners();
-          }
-        },
-        onError: (Object e) {
-          if (!done.isCompleted) done.completeError(e);
-        },
-        onDone: () {
-          if (!done.isCompleted) done.complete();
-        },
-        cancelOnError: true,
-      );
-      try {
-        await done.future;
-      } finally {
-        await sink.close();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      File tmp(String suffix) {
+        final f = File('${dir.path}/dl_${stamp}_$suffix');
+        temps.add(f);
+        return f;
       }
-      if (task.status == DownloadStatus.cancelled) return;
 
-      await MediaActions.saveToLibrary(tmp.path, name, audio: audioOnly);
-      task.savedAs = audioOnly
-          ? 'Music/MediaPlayer/$name'
-          : 'Movies/MediaPlayer/$name';
+      var lastNotify = DateTime.now();
+      void onBytes(int n) {
+        task.received += n;
+        final now = DateTime.now();
+        if (now.difference(lastNotify).inMilliseconds > 250) {
+          lastNotify = now;
+          notifyListeners();
+        }
+      }
+
+      bool cancelled() => task.status == DownloadStatus.cancelled;
+      late final File result;
+      if (src.stream != null) {
+        result = tmp('file.${src.ext}');
+        await _streamTo(task, src.stream!, result, onBytes);
+      } else {
+        final vf = tmp('video.mp4');
+        final af = tmp('audio.m4a');
+        await NewPipe.downloadTo(
+          src.videoUrl!,
+          src.videoSize,
+          vf,
+          onBytes,
+          cancelled: cancelled,
+        );
+        await NewPipe.downloadTo(
+          src.audioUrl!,
+          src.audioSize,
+          af,
+          onBytes,
+          cancelled: cancelled,
+        );
+        result = tmp('joined.mp4');
+        await NewPipe.mux(vf.path, af.path, result.path);
+      }
+      if (cancelled()) return;
+
+      await MediaActions.saveToLibrary(result.path, name, audio: audioOnly);
+      await Artwork.save(name, v);
+      task.savedAs = audioOnly ? 'Music/Vplayer/$name' : 'Movies/Vplayer/$name';
       task.status = DownloadStatus.done;
     } catch (e) {
       if (task.status != DownloadStatus.cancelled) {
@@ -96,12 +112,40 @@ class DownloadManager extends ChangeNotifier {
         task.error = e.toString();
       }
     } finally {
-      if (tmp != null && await tmp.exists()) {
+      for (final f in temps) {
         try {
-          await tmp.delete();
+          if (await f.exists()) await f.delete();
         } catch (_) {}
       }
       notifyListeners();
+    }
+  }
+
+  Future<void> _streamTo(
+    DownloadTask task,
+    Stream<List<int>> stream,
+    File file,
+    void Function(int) onBytes,
+  ) async {
+    final sink = file.openWrite();
+    final done = task._done = Completer<void>();
+    task._sub = stream.listen(
+      (chunk) {
+        sink.add(chunk);
+        onBytes(chunk.length);
+      },
+      onError: (Object e) {
+        if (!done.isCompleted) done.completeError(e);
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+      cancelOnError: true,
+    );
+    try {
+      await done.future;
+    } finally {
+      await sink.close();
     }
   }
 

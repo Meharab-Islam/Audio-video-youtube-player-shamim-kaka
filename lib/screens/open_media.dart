@@ -9,8 +9,12 @@ import 'youtube_player_screen.dart';
 ///  - YouTube (video or audio) -> YouTube player (official embed)
 ///  - music / [audioOnly] -> audio player
 ///  - everything else -> video player
-void openMedia(BuildContext context, List<VideoItem> queue, int index,
-    {bool audioOnly = false}) {
+void openMedia(
+  BuildContext context,
+  List<VideoItem> queue,
+  int index, {
+  bool audioOnly = false,
+}) {
   final item = queue[index];
   Widget screen;
   if (item.isYouTube) {
@@ -18,7 +22,10 @@ void openMedia(BuildContext context, List<VideoItem> queue, int index,
     // Keep only the YouTube items so next/previous stay in the YT player.
     final yt = queue.where((v) => v.isYouTube).toList();
     screen = YouTubePlayerScreen(
-        queue: yt, startIndex: yt.indexOf(item), audioOnly: audioOnly);
+      queue: yt,
+      startIndex: yt.indexOf(item),
+      audioOnly: audioOnly,
+    );
   } else if (audioOnly || item.isAudio) {
     screen = AudioPlayerScreen(queue: queue, startIndex: index);
   } else {

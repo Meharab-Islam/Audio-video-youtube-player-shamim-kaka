@@ -6,6 +6,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../models/video_item.dart';
+import '../services/music_controller.dart';
 import '../services/download_manager.dart';
 import '../services/settings.dart';
 import '../services/storage.dart';
@@ -75,6 +76,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   @override
   void initState() {
     super.initState();
+    MusicController.instance.pause(); // video takes over the sound
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _yt.setFullScreenListener(_setFullScreen);
     _hookFullScreenButton();
@@ -85,10 +87,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     });
     _subs
       ..add(_yt.stream.listen(_onValue))
-      ..add(_yt.videoStateStream.listen((s) {
-        _pos = s.position;
-        _posN.value = s.position;
-      }));
+      ..add(
+        _yt.videoStateStream.listen((s) {
+          _pos = s.position;
+          _posN.value = s.position;
+        }),
+      );
     _saveTimer = Timer.periodic(const Duration(seconds: 4), (_) => _save());
     _load();
   }
@@ -125,7 +129,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           // Leaving the web full screen pauses the video; keep it going.
           if (wasPlaying) {
             Future.delayed(
-                const Duration(milliseconds: 400), () => _yt.playVideo());
+              const Duration(milliseconds: 400),
+              () => _yt.playVideo(),
+            );
           }
         },
         onHideCustomWidget: () {},
@@ -135,9 +141,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _setFullScreen(bool full) {
     _full = full;
-    SystemChrome.setPreferredOrientations(full
-        ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
-        : [DeviceOrientation.portraitUp]);
+    SystemChrome.setPreferredOrientations(
+      full
+          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+          : [DeviceOrientation.portraitUp],
+    );
     if (full) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
@@ -148,7 +156,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   Future<void> _load() async {
     final v = _video;
     final saved = Storage.instance.positionOf(v.id);
-    final resume = saved > const Duration(seconds: 3) &&
+    final resume =
+        saved > const Duration(seconds: 3) &&
             (v.durationSec == 0 || saved < Duration(seconds: v.durationSec - 5))
         ? saved
         : Duration.zero;
@@ -190,15 +199,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   String _errorText(YoutubeError e) => switch (e) {
-        YoutubeError.notEmbeddable ||
-        YoutubeError.sameAsNotEmbeddable ||
-        YoutubeError.sameAsNotEmbeddable2 =>
-          'Ei video er malik YouTube er baire chalate dey na. '
-              'Shudhu YouTube app e cholbe.',
-        YoutubeError.videoNotFound || YoutubeError.cannotFindVideo =>
-          'Video ta paoa jayni ba private kora hoyeche.',
-        _ => 'Video ta chalano jacche na ($e).',
-      };
+    YoutubeError.notEmbeddable ||
+    YoutubeError.sameAsNotEmbeddable ||
+    YoutubeError.sameAsNotEmbeddable2 =>
+      'The owner of this video does not allow it to play outside YouTube. '
+          'It can only be played in the YouTube app.',
+    YoutubeError.videoNotFound || YoutubeError.cannotFindVideo =>
+      'This video was not found or has been made private.',
+    _ => 'This video cannot be played ($e).',
+  };
 
   void _save() {
     if (!_started || _total == Duration.zero) return;
@@ -266,10 +275,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       final more = await YouTubeService.moreRelated();
       if (mounted && token == _token && more.isNotEmpty) {
         final ids = _related.map((e) => e.id).toSet();
-        setState(() => _related = [
-              ..._related,
-              ...more.where((m) => !ids.contains(m.id)),
-            ]);
+        setState(
+          () => _related = [
+            ..._related,
+            ...more.where((m) => !ids.contains(m.id)),
+          ],
+        );
       }
     } catch (_) {
     } finally {
@@ -281,11 +292,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     DownloadManager.instance.start(v, audioOnly: audio);
     showToast(
       context,
-      audio ? 'Audio download shuru hoyeche' : 'Video download shuru hoyeche',
+      audio ? 'Audio download started' : 'Video download started',
       action: SnackBarAction(
         label: 'View',
-        onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const DownloadsScreen())),
+        onPressed: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const DownloadsScreen())),
       ),
     );
   }
@@ -293,57 +304,77 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   // =============================================================== build
   @override
   Widget build(BuildContext context) {
-    return OrientationBuilder(builder: (context, orientation) {
-      final full = orientation == Orientation.landscape;
-      final size = MediaQuery.sizeOf(context);
-      return PopScope(
-        canPop: !full,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _setFullScreen(false);
-        },
-        child: Scaffold(
-          backgroundColor: full ? Colors.black : null,
-          body: Column(
-            children: [
-              // Child 0 stays the player so the web view is never rebuilt.
-              Container(
-                color: Colors.black,
-                padding: EdgeInsets.only(
-                    top: full ? 0 : MediaQuery.paddingOf(context).top),
-                child: SizedBox(
-                  width: size.width,
-                  height: full ? size.height : size.width * 9 / 16,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      YoutubePlayer(
-                        controller: _yt,
-                        aspectRatio: 16 / 9,
-                        backgroundColor: Colors.black,
-                        enableFullScreenOnVerticalDrag: false,
-                        autoFullScreen: false,
-                      ),
-                      if (_audioOnly && _error == null && !full)
-                        _buildAudioCover(),
-                      if (_error != null) _buildError(),
-                    ],
+    return OrientationBuilder(
+      builder: (context, orientation) {
+        final full = orientation == Orientation.landscape;
+        final size = MediaQuery.sizeOf(context);
+        return PopScope(
+          canPop: !full,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _setFullScreen(false);
+          },
+          child: Scaffold(
+            backgroundColor: full ? Colors.black : null,
+            body: Column(
+              children: [
+                // Child 0 stays the player so the web view is never rebuilt.
+                Container(
+                  color: Colors.black,
+                  padding: EdgeInsets.only(
+                    top: full ? 0 : MediaQuery.paddingOf(context).top,
+                  ),
+                  child: SizedBox(
+                    width: size.width,
+                    height: full ? size.height : size.width * 9 / 16,
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        // The web view is drawn above Flutter widgets on some
+                        // phones, so instead of covering it we shrink it to a
+                        // pixel while the audio cover / error view is shown.
+                        final hidden = _error != null || (_audioOnly && !full);
+                        return Stack(
+                          children: [
+                            if (_error != null)
+                              Positioned.fill(child: _buildError())
+                            else if (_audioOnly && !full)
+                              Positioned.fill(child: _buildAudioCover()),
+                            Positioned(
+                              // Key keeps the same web view when siblings change.
+                              key: const ValueKey('yt-player'),
+                              left: 0,
+                              top: 0,
+                              width: hidden ? 1 : box.maxWidth,
+                              height: hidden ? 1 : box.maxHeight,
+                              child: YoutubePlayer(
+                                controller: _yt,
+                                aspectRatio: 16 / 9,
+                                backgroundColor: Colors.black,
+                                enableFullScreenOnVerticalDrag: false,
+                                autoFullScreen: false,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-              if (!full) Expanded(child: _buildWatchPage()),
-            ],
+                if (!full) Expanded(child: _buildWatchPage()),
+              ],
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   /// Artwork + music controls shown over the player in audio mode.
   Widget _buildAudioCover() {
     final s = Theme.of(context).colorScheme;
-    final art = _video.thumbUrl?.replaceAll('mqdefault', 'hqdefault');
+    final art = _video.thumbUrl;
     final playing = _state == PlayerState.playing;
-    final busy = _state == PlayerState.buffering || _state == PlayerState.unknown;
+    final busy =
+        _state == PlayerState.buffering || _state == PlayerState.unknown;
     return Container(
       color: Colors.black,
       child: Stack(
@@ -352,8 +383,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           if (art != null)
             Opacity(
               opacity: 0.35,
-              child: Image.network(art,
-                  fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+              child: Image.network(
+                art,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox(),
+              ),
             ),
           DecoratedBox(
             decoration: BoxDecoration(
@@ -368,126 +402,155 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+            child: Column(
               children: [
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: art != null
-                        ? Image.network(art,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _artFallback(s))
-                        : _artFallback(s),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Icon(Icons.headphones_rounded,
-                            size: 14, color: s.primary),
-                        const SizedBox(width: 4),
-                        Text('AUDIO MODE',
-                            style: TextStyle(
-                                color: s.primary,
-                                fontSize: 11,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w800)),
-                      ]),
-                      const Spacer(),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 72,
+                      height: 72,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: _video.thumbUrl != null
+                            ? Image.network(
+                                _video.thumbUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _artFallback(s),
+                              )
+                            : _artFallback(s),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _audioBtn(Icons.replay_10_rounded,
-                              () => _seekBy(-10)),
-                          SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: Material(
-                              color: s.primary,
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () => playing
-                                    ? _yt.pauseVideo()
-                                    : _yt.playVideo(),
-                                child: busy && _started
-                                    ? Padding(
-                                        padding: const EdgeInsets.all(16),
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            color: s.onPrimary),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.headphones_rounded,
+                                size: 14,
+                                color: s.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'AUDIO MODE',
+                                style: TextStyle(
+                                  color: s.primary,
+                                  fontSize: 11,
+                                  letterSpacing: 1.2,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              height: 1.25,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _audioBtn(Icons.replay_10_rounded, () => _seekBy(-10)),
+                    const SizedBox(width: 18),
+                    SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: Material(
+                        color: s.primary,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () =>
+                              playing ? _yt.pauseVideo() : _yt.playVideo(),
+                          child: busy && _started
+                              ? Padding(
+                                  padding: const EdgeInsets.all(18),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: s.onPrimary,
+                                  ),
+                                )
+                              : Icon(
+                                  playing
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 36,
+                                  color: s.onPrimary,
+                                ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    _audioBtn(Icons.forward_10_rounded, () => _seekBy(10)),
+                    const SizedBox(width: 6),
+                    _audioBtn(
+                      Icons.skip_next_rounded,
+                      (_hasNext || _related.isNotEmpty) ? _skipNext : null,
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                ValueListenableBuilder<Duration>(
+                  valueListenable: _posN,
+                  builder: (_, pos, _) {
+                    final total = _total.inMilliseconds;
+                    final v = total > 0
+                        ? (pos.inMilliseconds / total).clamp(0.0, 1.0)
+                        : 0.0;
+                    const small = TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                    );
+                    return Row(
+                      children: [
+                        Text(formatDuration(pos), style: small),
+                        Expanded(
+                          child: SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 3,
+                              overlayShape: SliderComponentShape.noOverlay,
+                              thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 5,
+                              ),
+                              inactiveTrackColor: Colors.white24,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: Slider(
+                                value: v,
+                                onChanged: total > 0
+                                    ? (x) => _seekTo(
+                                        Duration(
+                                          milliseconds: (x * total).round(),
+                                        ),
                                       )
-                                    : Icon(
-                                        playing
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
-                                        size: 34,
-                                        color: s.onPrimary),
+                                    : null,
                               ),
                             ),
                           ),
-                          _audioBtn(Icons.forward_10_rounded,
-                              () => _seekBy(10)),
-                          _audioBtn(
-                              Icons.skip_next_rounded,
-                              (_hasNext || _related.isNotEmpty)
-                                  ? _skipNext
-                                  : null),
-                        ],
-                      ),
-                      const Spacer(),
-                      ValueListenableBuilder<Duration>(
-                        valueListenable: _posN,
-                        builder: (_, pos, _) {
-                          final total = _total.inMilliseconds;
-                          final v = total > 0
-                              ? (pos.inMilliseconds / total).clamp(0.0, 1.0)
-                              : 0.0;
-                          return Column(
-                            children: [
-                              SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 3,
-                                  overlayShape: SliderComponentShape.noOverlay,
-                                  thumbShape: const RoundSliderThumbShape(
-                                      enabledThumbRadius: 5),
-                                  inactiveTrackColor: Colors.white24,
-                                ),
-                                child: Slider(
-                                  value: v,
-                                  onChanged: total > 0
-                                      ? (x) => _seekTo(Duration(
-                                          milliseconds: (x * total).round()))
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(formatDuration(pos),
-                                      style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 11)),
-                                  Text(formatDuration(_total),
-                                      style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 11)),
-                                ],
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                        ),
+                        Text(formatDuration(_total), style: small),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -498,16 +561,18 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   Widget _artFallback(ColorScheme s) => Container(
-        color: s.primary,
-        child: const Icon(Icons.music_note_rounded,
-            color: Colors.white, size: 40),
-      );
+    color: s.primary,
+    child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 40),
+  );
 
   Widget _audioBtn(IconData icon, VoidCallback? onTap) => IconButton(
-        icon: Icon(icon,
-            color: onTap == null ? Colors.white30 : Colors.white, size: 28),
-        onPressed: onTap,
-      );
+    icon: Icon(
+      icon,
+      color: onTap == null ? Colors.white30 : Colors.white,
+      size: 28,
+    ),
+    onPressed: onTap,
+  );
 
   void _seekBy(int sec) => _seekTo(_pos + Duration(seconds: sec));
 
@@ -520,47 +585,48 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   Widget _buildError() => Container(
-        color: Colors.black,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Center(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+    color: Colors.black,
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.block_rounded, color: Colors.white70, size: 34),
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
               children: [
-                const Icon(Icons.block_rounded,
-                    color: Colors.white70, size: 34),
-                const SizedBox(height: 10),
-                Text(_error!,
-                    textAlign: TextAlign.center,
-                    style:
-                        const TextStyle(color: Colors.white, fontSize: 14)),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white38)),
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                      onPressed: _load,
-                    ),
-                    if (_hasNext || _related.isNotEmpty)
-                      FilledButton.icon(
-                        icon: const Icon(Icons.skip_next_rounded),
-                        label: const Text('Next video'),
-                        onPressed: _skipNext,
-                      ),
-                  ],
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                  onPressed: _load,
                 ),
+                if (_hasNext || _related.isNotEmpty)
+                  FilledButton.icon(
+                    icon: const Icon(Icons.skip_next_rounded),
+                    label: const Text('Next video'),
+                    onPressed: _skipNext,
+                  ),
               ],
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _buildWatchPage() {
     final theme = Theme.of(context);
@@ -578,11 +644,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(v.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700, height: 1.3)),
+                  child: Text(
+                    v.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Close',
@@ -598,8 +668,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               _info ?? (_relLoading ? 'Loading…' : ''),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
@@ -615,17 +686,21 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     child: Text(
                       v.author!.characters.first.toUpperCase(),
                       style: TextStyle(
-                          color: scheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w700),
+                        color: scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(v.author!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600)),
+                    child: Text(
+                      v.author!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -688,8 +763,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               child: Center(
                 child: _relLoading
                     ? const CircularProgressIndicator()
-                    : Text('Related video paoa jayni',
-                        style: TextStyle(color: scheme.onSurfaceVariant)),
+                    : Text(
+                        'No related videos found',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
               ),
             ),
           )
@@ -704,14 +781,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 onPlayNext: () {
                   _queue.insert(_index + 1, r);
                   setState(() {});
-                  showToast(context, 'Queue te porer video hishebe add hoyeche');
+                  showToast(context, 'Added to the queue as the next video');
                 },
                 onDownload: () => _download(r, audio: false),
               );
             },
           ),
         SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24)),
+          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24),
+        ),
       ],
     );
   }
@@ -746,19 +824,26 @@ class _RelatedTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(video.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600, height: 1.25)),
+                  Text(
+                    video.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
+                  ),
                   if (video.author != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text(video.author!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)),
+                      child: Text(
+                        video.author!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -779,7 +864,9 @@ class _RelatedTile extends StatelessWidget {
                 if (onPlayNext != null)
                   const PopupMenuItem(value: 'next', child: Text('Play next')),
                 const PopupMenuItem(
-                    value: 'playlist', child: Text('Add to playlist')),
+                  value: 'playlist',
+                  child: Text('Add to playlist'),
+                ),
                 const PopupMenuItem(value: 'dl', child: Text('Download')),
               ],
             ),

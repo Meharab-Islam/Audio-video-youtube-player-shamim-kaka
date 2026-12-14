@@ -11,7 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -23,7 +23,7 @@ import java.io.FileInputStream
  *  - saveToMediaStore: copy a downloaded file into Movies/ or Music/ so it
  *    shows up in the library.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     private val channelName = "media_store"
     private val reqWrite = 4711
 
@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        NewPipeBridge.register(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -122,8 +123,8 @@ class MainActivity : FlutterActivity() {
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
                 put(
                     MediaStore.MediaColumns.RELATIVE_PATH,
-                    if (audio) "${Environment.DIRECTORY_MUSIC}/MediaPlayer"
-                    else "${Environment.DIRECTORY_MOVIES}/MediaPlayer",
+                    if (audio) "${Environment.DIRECTORY_MUSIC}/Vplayer"
+                    else "${Environment.DIRECTORY_MOVIES}/Vplayer",
                 )
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }

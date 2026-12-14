@@ -30,9 +30,10 @@ class PlaylistsPage extends StatelessWidget {
           if (lists.isEmpty) {
             return const EmptyState(
               icon: Icons.queue_music_rounded,
-              title: 'Kono playlist nei',
-              message: 'Notun playlist banao, tarpor jekono video ba gaan er '
-                  '⋮ menu theke "Add to playlist" chapo.',
+              title: 'No playlists yet',
+              message:
+                  'Create a playlist, then open the ⋮ menu of any video or song '
+                  'and choose "Add to playlist".',
             );
           }
           return GridView.builder(
@@ -63,8 +64,9 @@ class _PlaylistCard extends StatelessWidget {
     final storage = Storage.instance;
     return InkWell(
       borderRadius: BorderRadius.circular(18),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => PlaylistDetailScreen(name: p.name))),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => PlaylistDetailScreen(name: p.name)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -86,23 +88,29 @@ class _PlaylistCard extends StatelessWidget {
                             ),
                           ),
                           child: const Center(
-                            child: Icon(Icons.queue_music_rounded,
-                                size: 44, color: Colors.white),
+                            child: Icon(
+                              Icons.queue_music_rounded,
+                              size: 44,
+                              color: Colors.white,
+                            ),
                           ),
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(18),
                           child: VideoThumb(
-                              video: p.videos.first,
-                              width: c.maxWidth,
-                              height: c.maxHeight),
+                            video: p.videos.first,
+                            width: c.maxWidth,
+                            height: c.maxHeight,
+                          ),
                         ),
                   Positioned(
                     right: 8,
                     bottom: 8,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(10),
@@ -110,14 +118,20 @@ class _PlaylistCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.playlist_play_rounded,
-                              size: 16, color: Colors.white),
+                          const Icon(
+                            Icons.playlist_play_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 3),
-                          Text('${p.videos.length}',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12)),
+                          Text(
+                            '${p.videos.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -131,21 +145,30 @@ class _PlaylistCard extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(left: 4, top: 6),
-                  child: Text(p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
-                icon: Icon(Icons.more_vert_rounded,
-                    size: 20, color: s.onSurfaceVariant),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  size: 20,
+                  color: s.onSurfaceVariant,
+                ),
                 onSelected: (v) async {
                   if (v == 'rename') {
-                    final n = await askName(context,
-                        title: 'Rename playlist', initial: p.name);
+                    final n = await askName(
+                      context,
+                      title: 'Rename playlist',
+                      initial: p.name,
+                    );
                     if (n != null && n.isNotEmpty) {
                       storage.renamePlaylist(p.name, n);
                     }
@@ -184,8 +207,8 @@ class PlaylistDetailScreen extends StatelessWidget {
           body: vids.isEmpty
               ? const EmptyState(
                   icon: Icons.playlist_add_rounded,
-                  title: 'Playlist khali',
-                  message: 'Video ba gaan er ⋮ menu theke add koro.',
+                  title: 'This playlist is empty',
+                  message: 'Add videos or songs from their ⋮ menu.',
                 )
               : CustomScrollView(
                   slivers: [
@@ -196,10 +219,13 @@ class PlaylistDetailScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(name, style: t.textTheme.headlineMedium),
-                            Text('${vids.length} items  •  drag kore sajao, '
-                                'baame swipe kore soraw',
-                                style: t.textTheme.bodySmall?.copyWith(
-                                    color: t.colorScheme.onSurfaceVariant)),
+                            Text(
+                              '${vids.length} items  •  drag to reorder, '
+                              'swipe left to remove',
+                              style: t.textTheme.bodySmall?.copyWith(
+                                color: t.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                             const SizedBox(height: 14),
                             Row(
                               children: [
@@ -217,7 +243,10 @@ class PlaylistDetailScreen extends StatelessWidget {
                                     icon: const Icon(Icons.shuffle_rounded),
                                     label: const Text('Shuffle'),
                                     onPressed: () => openMedia(
-                                        context, List.of(vids)..shuffle(), 0),
+                                      context,
+                                      List.of(vids)..shuffle(),
+                                      0,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -239,8 +268,10 @@ class PlaylistDetailScreen extends StatelessWidget {
                             color: t.colorScheme.error,
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 24),
-                            child: Icon(Icons.delete_rounded,
-                                color: t.colorScheme.onError),
+                            child: Icon(
+                              Icons.delete_rounded,
+                              color: t.colorScheme.onError,
+                            ),
                           ),
                           onDismissed: (_) =>
                               storage.removeFromPlaylist(name, vids[i].id),

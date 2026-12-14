@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'art_image.dart';
 import '../models/video_item.dart';
 import '../services/storage.dart';
 import '../services/video_library.dart';
@@ -16,8 +17,12 @@ class VideoThumb extends StatelessWidget {
   final VideoItem video;
   final double width;
   final double height;
-  const VideoThumb(
-      {super.key, required this.video, this.width = 110, this.height = 66});
+  const VideoThumb({
+    super.key,
+    required this.video,
+    this.width = 110,
+    this.height = 66,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +40,11 @@ class VideoThumb extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (video.thumbUrl != null)
-              Image.network(video.thumbUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _placeholder(video))
+              ArtImage(
+                video.thumbUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _placeholder(video),
+              )
             else
               FutureBuilder<Uint8List?>(
                 future: VideoLibrary.thumbnail(video),
@@ -50,17 +57,22 @@ class VideoThumb extends StatelessWidget {
                 right: 5,
                 bottom: 7,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(formatDuration(total),
-                      style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white)),
+                  child: Text(
+                    formatDuration(total),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             if (progress > 0)
@@ -79,24 +91,27 @@ class VideoThumb extends StatelessWidget {
   }
 }
 
-Widget _placeholder(VideoItem v) => Builder(builder: (context) {
-      final c = Theme.of(context).colorScheme;
-      return Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: v.isAudio
-                ? [c.primary, Color.lerp(c.primary, Colors.black, 0.45)!]
-                : [c.surfaceContainerHigh, c.surfaceContainerHighest],
-          ),
+Widget _placeholder(VideoItem v) => Builder(
+  builder: (context) {
+    final c = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: v.isAudio
+              ? [c.primary, Color.lerp(c.primary, Colors.black, 0.45)!]
+              : [c.surfaceContainerHigh, c.surfaceContainerHighest],
         ),
-        child: Icon(
-            v.isAudio ? Icons.music_note_rounded : Icons.movie_rounded,
-            size: 28,
-            color: v.isAudio ? Colors.white : c.onSurfaceVariant),
-      );
-    });
+      ),
+      child: Icon(
+        v.isAudio ? Icons.music_note_rounded : Icons.movie_rounded,
+        size: 28,
+        color: v.isAudio ? Colors.white : c.onSurfaceVariant,
+      ),
+    );
+  },
+);
 
 class VideoTile extends StatelessWidget {
   final VideoItem video;
@@ -148,27 +163,33 @@ class VideoTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(video.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14.5,
-                          height: 1.25)),
+                  Text(
+                    video.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14.5,
+                      height: 1.25,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       if (saved > Duration.zero) ...[
-                        Tag(formatDuration(saved),
-                            icon: Icons.play_arrow_rounded),
+                        Tag(
+                          formatDuration(saved),
+                          icon: Icons.play_arrow_rounded,
+                        ),
                         const SizedBox(width: 6),
                       ],
                       Expanded(
-                        child: Text(meta,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.textTheme.bodySmall
-                                ?.copyWith(color: sub)),
+                        child: Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.textTheme.bodySmall?.copyWith(color: sub),
+                        ),
                       ),
                     ],
                   ),
@@ -184,16 +205,20 @@ class VideoTile extends StatelessWidget {
                     } else if (v == 'yt_audio') {
                       openMedia(context, [video], 0, audioOnly: true);
                     } else if (v == 'dl_video' || v == 'dl_audio') {
-                      DownloadManager.instance
-                          .start(video, audioOnly: v == 'dl_audio');
+                      DownloadManager.instance.start(
+                        video,
+                        audioOnly: v == 'dl_audio',
+                      );
                       showToast(
                         context,
-                        'Download shuru hoyeche',
+                        'Download started',
                         action: SnackBarAction(
                           label: 'View',
                           onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const DownloadsScreen())),
+                            MaterialPageRoute(
+                              builder: (_) => const DownloadsScreen(),
+                            ),
+                          ),
                         ),
                       );
                     } else if (v == 'rename') {
@@ -206,23 +231,36 @@ class VideoTile extends StatelessWidget {
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(
-                        value: 'playlist', child: Text('Add to playlist')),
+                      value: 'playlist',
+                      child: Text('Add to playlist'),
+                    ),
                     if (video.isYouTube) ...[
                       const PopupMenuItem(
-                          value: 'yt_audio', child: Text('Play as audio')),
+                        value: 'yt_audio',
+                        child: Text('Play as audio'),
+                      ),
                       const PopupMenuItem(
-                          value: 'dl_video', child: Text('Download video')),
+                        value: 'dl_video',
+                        child: Text('Download video'),
+                      ),
                       const PopupMenuItem(
-                          value: 'dl_audio', child: Text('Download audio')),
+                        value: 'dl_audio',
+                        child: Text('Download audio'),
+                      ),
                     ],
                     ...extraMenu,
                     if (_isLocal) ...[
                       const PopupMenuItem(
-                          value: 'rename', child: Text('Rename')),
+                        value: 'rename',
+                        child: Text('Rename'),
+                      ),
                       const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete',
-                              style: TextStyle(color: Colors.red))),
+                        value: 'delete',
+                        child: Text(
+                          'Delete',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -237,14 +275,21 @@ extension on VideoTile {
   Future<void> _rename(BuildContext context) async {
     final dot = video.title.lastIndexOf('.');
     final base = dot > 0 ? video.title.substring(0, dot) : video.title;
-    final name = await askName(context,
-        title: 'Rename', initial: base, hint: 'New name');
+    final name = await askName(
+      context,
+      title: 'Rename',
+      initial: base,
+      hint: 'New name',
+    );
     if (name == null || name.isEmpty || name == base) return;
     try {
       final res = await MediaActions.rename(video, name);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(res == null ? 'Rename hoyni' : 'Renamed to "$res"')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res == null ? 'Rename failed' : 'Renamed to "$res"'),
+        ),
+      );
       if (res != null) onFileChanged?.call();
     } catch (e) {
       if (context.mounted) {
@@ -260,16 +305,20 @@ extension on VideoTile {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.delete_forever, color: Colors.red),
         title: const Text('Delete file?'),
-        content: Text('"${video.title}" phone theke permanently delete hobe. '
-            'Eta ar ferot ana jabe na.'),
+        content: Text(
+          '"${video.title}" will be permanently deleted from your phone. '
+          'This cannot be undone.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -278,7 +327,8 @@ extension on VideoTile {
       final deleted = await MediaActions.delete(video);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(deleted ? 'Deleted' : 'Delete hoyni')));
+        SnackBar(content: Text(deleted ? 'Deleted' : 'Delete failed')),
+      );
       if (deleted) onFileChanged?.call();
     } catch (e) {
       if (context.mounted) {
@@ -289,10 +339,12 @@ extension on VideoTile {
   }
 }
 
-Future<String?> askName(BuildContext context,
-    {String title = 'New playlist',
-    String initial = '',
-    String hint = 'Playlist name'}) {
+Future<String?> askName(
+  BuildContext context, {
+  String title = 'New playlist',
+  String initial = '',
+  String hint = 'Playlist name',
+}) {
   final ctrl = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -306,10 +358,13 @@ Future<String?> askName(BuildContext context,
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Save')),
+          onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+          child: const Text('Save'),
+        ),
       ],
     ),
   );
@@ -322,8 +377,9 @@ Future<void> showAddToPlaylist(BuildContext context, VideoItem video) async {
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+        ),
         child: ListenableBuilder(
           listenable: storage,
           builder: (ctx, _) => ListView(
@@ -332,8 +388,10 @@ Future<void> showAddToPlaylist(BuildContext context, VideoItem video) async {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Text('Save to playlist',
-                    style: Theme.of(ctx).textTheme.titleLarge),
+                child: Text(
+                  'Save to playlist',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
               ),
               ListTile(
                 leading: CircleAvatar(
@@ -341,8 +399,10 @@ Future<void> showAddToPlaylist(BuildContext context, VideoItem video) async {
                   foregroundColor: Theme.of(ctx).colorScheme.onPrimary,
                   child: const Icon(Icons.add_rounded),
                 ),
-                title: const Text('New playlist',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'New playlist',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 onTap: () async {
                   final name = await askName(ctx);
                   if (name != null && name.isNotEmpty) {
@@ -359,23 +419,31 @@ Future<void> showAddToPlaylist(BuildContext context, VideoItem video) async {
                 ListTile(
                   leading: p.videos.isEmpty
                       ? CircleAvatar(
-                          backgroundColor:
-                              Theme.of(ctx).colorScheme.surfaceContainerHigh,
+                          backgroundColor: Theme.of(ctx)
+                              .colorScheme
+                              .surfaceContainerHigh,
                           child: const Icon(Icons.queue_music_rounded),
                         )
-                      : VideoThumb(video: p.videos.first, width: 40, height: 40),
-                  title: Text(p.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                      : VideoThumb(
+                          video: p.videos.first,
+                          width: 40,
+                          height: 40,
+                        ),
+                  title: Text(
+                    p.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: Text('${p.videos.length} items'),
                   onTap: () async {
                     final added = await storage.addToPlaylist(p.name, video);
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (context.mounted) {
                       showToast(
-                          context,
-                          added
-                              ? 'Added to "${p.name}"'
-                              : 'Already in "${p.name}"');
+                        context,
+                        added
+                            ? 'Added to "${p.name}"'
+                            : 'Already in "${p.name}"',
+                      );
                     }
                   },
                 ),

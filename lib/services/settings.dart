@@ -32,7 +32,8 @@ class AppSettings extends ChangeNotifier {
   /// Hides the status bar and navigation bar (swipe from edge to peek).
   void applySystemUi() {
     SystemChrome.setEnabledSystemUIMode(
-        fullScreen ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+      fullScreen ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
   }
 
   Future<void> setThemeMode(ThemeMode m) async {

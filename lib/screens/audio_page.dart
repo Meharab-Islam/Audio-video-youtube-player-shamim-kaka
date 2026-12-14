@@ -53,8 +53,8 @@ class _AudioPageState extends State<AudioPage> {
     if (_denied) {
       return EmptyState(
         icon: Icons.lock_outline_rounded,
-        title: 'Permission dorkar',
-        message: 'Gaan dekhate audio permission dao.',
+        title: 'Permission needed',
+        message: 'Allow audio access to show your music.',
         action: Column(
           children: [
             FilledButton(
@@ -125,7 +125,7 @@ class _AudioPageState extends State<AudioPage> {
                 hasScrollBody: false,
                 child: EmptyState(
                   icon: Icons.music_off_rounded,
-                  title: 'Kono gaan paoa jayni',
+                  title: 'No songs found',
                 ),
               )
             else

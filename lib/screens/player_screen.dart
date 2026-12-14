@@ -8,6 +8,7 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 
 import '../models/video_item.dart';
+import '../services/music_controller.dart';
 import '../services/player_open.dart';
 import '../services/settings.dart';
 import '../services/storage.dart';
@@ -70,6 +71,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    MusicController.instance.pause(); // video takes over the sound
     VolumeController.instance.showSystemUI = false;
     _initLevels();
     _subs
@@ -154,7 +156,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     if (path == null) {
-      if (mounted) setState(() => _error = 'Video file khuje paoa jayni');
+      if (mounted) setState(() => _error = 'Could not find the video file');
       return;
     }
     await _player.setRate(_speed);
@@ -240,17 +242,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _seekBy(int s) => _seekTo(_player.state.position + Duration(seconds: s));
 
-  /// Landscape videos open in landscape automatically.
+  /// Always start in portrait; landscape only via the rotate button.
   void _autoOrient() {
     if (_autoOriented) return;
-    final w = _player.state.width, h = _player.state.height;
-    if (w == null || h == null || w == 0 || h == 0) return;
     _autoOriented = true;
-    SystemChrome.setPreferredOrientations(
-      w > h
-          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
-          : [DeviceOrientation.portraitUp],
-    );
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
 
   void _rotate() {
@@ -872,98 +868,79 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// Extra tools, hidden until the user expands them.
-  Widget _buildToolsTray() {
-    const w = Colors.white;
+  /// Extra tools, hidden until "More" is tapped; they slide out to the
+  /// right of the button.
+  Widget _buildToolsRow() {
     final fitLabel = switch (_fit) {
       BoxFit.contain => 'Fit',
       BoxFit.cover => 'Crop',
       BoxFit.fill => 'Stretch',
       _ => 'Fit',
     };
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
-      decoration: BoxDecoration(
-        color: const Color(0xCC15161A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceEvenly,
-            spacing: 4,
-            runSpacing: 6,
-            children: [
-              _ToolButton(
-                icon: Icons.speed_rounded,
-                label: _speed == 1.0 ? 'Speed' : '${_speed}x',
-                active: _speed != 1.0,
-                onTap: _showSpeedSheet,
-              ),
-              _ToolButton(
-                icon: Icons.aspect_ratio_rounded,
-                label: fitLabel,
-                onTap: () {
-                  _cycleFit();
-                  setState(() {});
-                },
-              ),
-              _ToolButton(
-                icon: Icons.subtitles_outlined,
-                label: 'Audio/Sub',
-                onTap: _showTracksSheet,
-              ),
-              if (widget.queue.length > 1)
-                _ToolButton(
-                  icon: Icons.playlist_play_rounded,
-                  label: '${_index + 1}/${widget.queue.length}',
-                  onTap: _showQueue,
-                ),
-              if (_video.isYouTube)
-                _ToolButton(
-                  icon: Icons.high_quality_rounded,
-                  label: _hd ? 'HD' : 'SD',
-                  active: _hd,
-                  onTap: () {
-                    _save();
-                    setState(() => _hd = !_hd);
-                    _openCurrent();
-                  },
-                ),
-            ],
+          _ToolButton(
+            icon: Icons.lock_outline_rounded,
+            label: 'Lock',
+            onTap: () {
+              setState(() {
+                _locked = true;
+                _toolsOpen = false;
+              });
+              _hud(Icons.lock, 'Screen locked');
+              _scheduleHide();
+            },
           ),
-          Row(
-            children: [
-              _BarButton(
-                icon: _muted || _volume == 0
-                    ? Icons.volume_off_rounded
-                    : Icons.volume_up_rounded,
-                tooltip: 'Mute',
-                onTap: _toggleMute,
-              ),
-              Expanded(
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    overlayShape: SliderComponentShape.noOverlay,
-                    thumbShape:
-                        const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    activeTrackColor: w,
-                    thumbColor: w,
-                    inactiveTrackColor: Colors.white24,
-                  ),
-                  child: Slider(
-                    value: _muted ? 0 : _volume,
-                    onChanged: _setVolume,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ],
+          _ToolButton(
+            icon: Icons.speed_rounded,
+            label: _speed == 1.0 ? 'Speed' : '${_speed}x',
+            active: _speed != 1.0,
+            onTap: _showSpeedSheet,
           ),
+          _ToolButton(
+            icon: Icons.aspect_ratio_rounded,
+            label: fitLabel,
+            onTap: () {
+              _cycleFit();
+              setState(() {});
+            },
+          ),
+          _ToolButton(
+            icon: _muted || _volume == 0
+                ? Icons.volume_off_rounded
+                : Icons.volume_up_rounded,
+            label: _muted ? 'Unmute' : 'Mute',
+            active: _muted,
+            onTap: () {
+              _toggleMute();
+              setState(() {});
+            },
+          ),
+          _ToolButton(
+            icon: Icons.subtitles_outlined,
+            label: 'Audio/Sub',
+            onTap: _showTracksSheet,
+          ),
+          if (widget.queue.length > 1)
+            _ToolButton(
+              icon: Icons.playlist_play_rounded,
+              label: '${_index + 1}/${widget.queue.length}',
+              onTap: _showQueue,
+            ),
+          if (_video.isYouTube)
+            _ToolButton(
+              icon: Icons.high_quality_rounded,
+              label: _hd ? 'HD' : 'SD',
+              active: _hd,
+              onTap: () {
+                _save();
+                setState(() => _hd = !_hd);
+                _openCurrent();
+              },
+            ),
         ],
       ),
     );
@@ -972,243 +949,287 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget _buildControls() {
     const w = Colors.white;
     final accent = Theme.of(context).colorScheme.primary;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xCC000000),
-            Color(0x00000000),
-            Color(0x00000000),
-            Color(0xDD000000),
-          ],
-          stops: [0, 0.22, 0.62, 1],
+    // The shade is only paint: it must not swallow touches, so swipes and
+    // double taps reach the gesture layer even while controls are shown
+    // (MX Player style). Only the real buttons take touches.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xCC000000),
+                  Color(0x00000000),
+                  Color(0x00000000),
+                  Color(0xDD000000),
+                ],
+                stops: [0, 0.22, 0.62, 1],
+              ),
+            ),
+          ),
         ),
-      ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            // ------------------------------------------------- top bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-              child: Row(
+        SafeArea(
+          child: Stack(
+            children: [
+              Column(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: w),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+                  // ------------------------------------------------- top bar
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                    child: Row(
                       children: [
-                        Text(
-                          _video.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: w,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                        IconButton(
+                          icon: const Icon(Icons.arrow_back, color: w),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _video.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: w,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (widget.queue.length > 1 ||
+                                  _video.author != null)
+                                Text(
+                                  [
+                                    if (_video.author != null) _video.author!,
+                                    if (widget.queue.length > 1)
+                                      '${_index + 1} / ${widget.queue.length}',
+                                  ].join('  •  '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        if (widget.queue.length > 1 || _video.author != null)
-                          Text(
-                            [
-                              if (_video.author != null) _video.author!,
-                              if (widget.queue.length > 1)
-                                '${_index + 1} / ${widget.queue.length}',
-                            ].join('  •  '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                  _BarButton(
-                    icon: _toolsOpen
-                        ? Icons.close_rounded
-                        : Icons.tune_rounded,
-                    tooltip: _toolsOpen ? 'Close tools' : 'More tools',
-                    onTap: _toggleTools,
+                  const Spacer(),
+                  // ----------------------------------------------- centre
+                  AnimatedOpacity(
+                    opacity: _toolsOpen ? 0 : 1,
+                    duration: const Duration(milliseconds: 180),
+                    child: IgnorePointer(
+                      ignoring: _toolsOpen,
+                      child: StreamBuilder<bool>(
+                        stream: _player.stream.playing,
+                        initialData: _player.state.playing,
+                        builder: (_, snap) {
+                          final playing = snap.data ?? false;
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (widget.queue.length > 1) ...[
+                                _RoundButton(
+                                  icon: Icons.skip_previous_rounded,
+                                  size: 30,
+                                  enabled: _hasPrev,
+                                  onTap: () => _goTo(_index - 1),
+                                ),
+                                const SizedBox(width: 18),
+                              ],
+                              _RoundButton(
+                                icon: Icons.replay_10_rounded,
+                                size: 30,
+                                onTap: () => _seekBy(-10),
+                              ),
+                              const SizedBox(width: 22),
+                              _RoundButton(
+                                icon: playing
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 48,
+                                filled: true,
+                                onTap: () {
+                                  _player.playOrPause();
+                                  _scheduleHide();
+                                },
+                              ),
+                              const SizedBox(width: 22),
+                              _RoundButton(
+                                icon: Icons.forward_10_rounded,
+                                size: 30,
+                                onTap: () => _seekBy(10),
+                              ),
+                              if (widget.queue.length > 1) ...[
+                                const SizedBox(width: 18),
+                                _RoundButton(
+                                  icon: Icons.skip_next_rounded,
+                                  size: 30,
+                                  enabled: _hasNext,
+                                  onTap: () => _goTo(_index + 1),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
                   ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            // ----------------------------------------------- centre
-            StreamBuilder<bool>(
-              stream: _player.stream.playing,
-              initialData: _player.state.playing,
-              builder: (_, snap) {
-                final playing = snap.data ?? false;
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (widget.queue.length > 1) ...[
-                      _RoundButton(
-                        icon: Icons.skip_previous_rounded,
-                        size: 30,
-                        enabled: _hasPrev,
-                        onTap: () => _goTo(_index - 1),
-                      ),
-                      const SizedBox(width: 18),
-                    ],
-                    _RoundButton(
-                      icon: Icons.replay_10_rounded,
-                      size: 30,
-                      onTap: () => _seekBy(-10),
-                    ),
-                    const SizedBox(width: 22),
-                    _RoundButton(
-                      icon: playing
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 48,
-                      filled: true,
-                      onTap: () {
-                        _player.playOrPause();
-                        _scheduleHide();
-                      },
-                    ),
-                    const SizedBox(width: 22),
-                    _RoundButton(
-                      icon: Icons.forward_10_rounded,
-                      size: 30,
-                      onTap: () => _seekBy(10),
-                    ),
-                    if (widget.queue.length > 1) ...[
-                      const SizedBox(width: 18),
-                      _RoundButton(
-                        icon: Icons.skip_next_rounded,
-                        size: 30,
-                        enabled: _hasNext,
-                        onTap: () => _goTo(_index + 1),
-                      ),
-                    ],
-                  ],
-                );
-              },
-            ),
-            const Spacer(),
-            // ---------------------------------------------- seek bar
-            StreamBuilder<Duration>(
-              stream: _player.stream.position,
-              builder: (_, _) {
-                final total = _player.state.duration;
-                final maxMs = total.inMilliseconds > 0
-                    ? total.inMilliseconds.toDouble()
-                    : 1.0;
-                final pos =
-                    (_sliderDragMs ??
-                            _player.state.position.inMilliseconds.toDouble())
-                        .clamp(0.0, maxMs);
-                final buf = _player.state.buffer.inMilliseconds
-                    .toDouble()
-                    .clamp(0.0, maxMs);
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            formatDuration(Duration(milliseconds: pos.toInt())),
-                            style: const TextStyle(
-                              color: w,
-                              fontSize: 13,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                  const Spacer(),
+                  // ---------------------------------------------- seek bar
+                  StreamBuilder<Duration>(
+                    stream: _player.stream.position,
+                    builder: (_, _) {
+                      final total = _player.state.duration;
+                      final maxMs = total.inMilliseconds > 0
+                          ? total.inMilliseconds.toDouble()
+                          : 1.0;
+                      final pos =
+                          (_sliderDragMs ??
+                                  _player.state.position.inMilliseconds
+                                      .toDouble())
+                              .clamp(0.0, maxMs);
+                      final buf = _player.state.buffer.inMilliseconds
+                          .toDouble()
+                          .clamp(0.0, maxMs);
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  formatDuration(
+                                    Duration(milliseconds: pos.toInt()),
+                                  ),
+                                  style: const TextStyle(
+                                    color: w,
+                                    fontSize: 13,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  formatDuration(total),
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 13,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            formatDuration(total),
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 13,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                            SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 3.5,
+                                overlayShape: SliderComponentShape.noOverlay,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 7,
+                                ),
+                                activeTrackColor: accent,
+                                thumbColor: accent,
+                                inactiveTrackColor: Colors.white24,
+                                secondaryActiveTrackColor: Colors.white54,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Slider(
+                                  value: pos,
+                                  secondaryTrackValue: buf,
+                                  max: maxMs,
+                                  onChangeStart: (_) => _hideTimer?.cancel(),
+                                  onChanged: (v) =>
+                                      setState(() => _sliderDragMs = v),
+                                  onChangeEnd: (v) {
+                                    _seekTo(Duration(milliseconds: v.toInt()));
+                                    setState(() => _sliderDragMs = null);
+                                    _scheduleHide();
+                                  },
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3.5,
-                          overlayShape: SliderComponentShape.noOverlay,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 7,
-                          ),
-                          activeTrackColor: accent,
-                          thumbColor: accent,
-                          inactiveTrackColor: Colors.white24,
-                          secondaryActiveTrackColor: Colors.white54,
+                          ],
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Slider(
-                            value: pos,
-                            secondaryTrackValue: buf,
-                            max: maxMs,
-                            onChangeStart: (_) => _hideTimer?.cancel(),
-                            onChanged: (v) => setState(() => _sliderDragMs = v),
-                            onChangeEnd: (v) {
-                              _seekTo(Duration(milliseconds: v.toInt()));
-                              setState(() => _sliderDragMs = null);
-                              _scheduleHide();
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            // ------------------------------- bottom: compact bar + tools
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.bottomCenter,
-              child: _toolsOpen ? _buildToolsTray() : const SizedBox.shrink(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-              child: Row(
-                children: [
-                  _BarButton(
-                    icon: Icons.lock_outline_rounded,
-                    tooltip: 'Lock',
-                    onTap: () {
-                      setState(() {
-                        _locked = true;
-                        _toolsOpen = false;
-                      });
-                      _hud(Icons.lock, 'Screen locked');
-                      _scheduleHide();
+                      );
                     },
                   ),
-                  const Spacer(),
-                  _ExpandPill(open: _toolsOpen, onTap: _toggleTools),
-                  const Spacer(),
-                  _BarButton(
-                    icon: MediaQuery.of(context).orientation ==
-                            Orientation.landscape
-                        ? Icons.fullscreen_exit_rounded
-                        : Icons.fullscreen_rounded,
-                    tooltip: 'Rotate',
-                    onTap: _rotate,
+                  // ----------------------------------------------- bottom
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                    child: Row(
+                      children: [
+                        const Spacer(),
+                        _BarButton(
+                          icon:
+                              MediaQuery.of(context).orientation ==
+                                  Orientation.landscape
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.fullscreen_rounded,
+                          tooltip: 'Rotate',
+                          onTap: _rotate,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
+              // "More" sits at the top-left, under the title; tools slide right.
+              Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12, top: 76),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ExpandPill(open: _toolsOpen, onTap: _toggleTools),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.centerLeft,
+                        child: _toolsOpen
+                            ? ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      MediaQuery.sizeOf(context).width - 150,
+                                ),
+                                child: Container(
+                                  margin: const EdgeInsets.only(left: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xCC15161A),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: Colors.white12),
+                                  ),
+                                  child: _buildToolsRow(),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1286,21 +1307,24 @@ class _ToolButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: SizedBox(
-        width: 68,
+        width: 62,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: active ? accent : Colors.white, size: 24),
+              Icon(icon, color: active ? accent : Colors.white, size: 22),
               const SizedBox(height: 4),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: active ? accent : Colors.white70,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600)),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? accent : Colors.white70,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
@@ -1316,33 +1340,35 @@ class _ExpandPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white.withValues(alpha: 0.14),
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedRotation(
-                  turns: open ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 220),
-                  child: const Icon(Icons.keyboard_arrow_up_rounded,
-                      color: Colors.white, size: 20),
-                ),
-                const SizedBox(width: 4),
-                Text(open ? 'Less' : 'More',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13)),
-              ],
+    color: Colors.white.withValues(alpha: 0.14),
+    shape: const StadiumBorder(),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              open ? Icons.close_rounded : Icons.tune_rounded,
+              color: Colors.white,
+              size: 18,
             ),
-          ),
+            const SizedBox(width: 6),
+            Text(
+              open ? 'Close' : 'More',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Pill extends StatelessWidget {
