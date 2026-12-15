@@ -332,7 +332,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   // ============================================================ gestures
   // Heights of the control bars; gestures ignore these zones while shown.
   static const double _topBarHeight = 56;
-  static const double _bottomBarHeight = 112;
+  static const double _bottomBarHeight = 130;
 
   Offset? _doubleTapAt;
 
@@ -903,18 +903,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: Row(
         children: [
           _ToolButton(
-            icon: Icons.lock_outline_rounded,
-            label: 'Lock',
-            onTap: () {
-              setState(() {
-                _locked = true;
-                _toolsOpen = false;
-              });
-              _hud(Icons.lock, 'Screen locked');
-              _scheduleHide();
-            },
-          ),
-          _ToolButton(
             icon: Icons.speed_rounded,
             label: _speed == 1.0 ? 'Speed' : '${_speed}x',
             active: _speed != 1.0,
@@ -1189,21 +1177,53 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     },
                   ),
                   // ----------------------------------------------- bottom
+                  // Floating capsule: back + lock on the left, rotate on the right.
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                    child: Row(
-                      children: [
-                        const Spacer(),
-                        _BarButton(
-                          icon:
-                              MediaQuery.of(context).orientation ==
-                                  Orientation.landscape
-                              ? Icons.fullscreen_exit_rounded
-                              : Icons.fullscreen_rounded,
-                          tooltip: 'Rotate',
-                          onTap: _rotate,
-                        ),
-                      ],
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xB3101114),
+                        borderRadius: BorderRadius.circular(36),
+                        border: Border.all(color: Colors.white12),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black45, blurRadius: 18),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          _BarIcon(
+                            icon: Icons.arrow_back_ios_new_rounded,
+                            tooltip: 'Back',
+                            onTap: () => Navigator.pop(context),
+                          ),
+                          _BarIcon(
+                            icon: Icons.lock_open_rounded,
+                            tooltip: 'Lock screen',
+                            onTap: () {
+                              setState(() {
+                                _locked = true;
+                                _toolsOpen = false;
+                              });
+                              _hud(Icons.lock, 'Screen locked');
+                              _scheduleHide();
+                            },
+                          ),
+                          const Spacer(),
+                          _BarIcon(
+                            icon:
+                                MediaQuery.of(context).orientation ==
+                                    Orientation.landscape
+                                ? Icons.fullscreen_exit_rounded
+                                : Icons.fullscreen_rounded,
+                            tooltip: 'Rotate',
+                            onTap: _rotate,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -1290,24 +1310,31 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-class _BarButton extends StatelessWidget {
+/// Plain icon button inside the bottom capsule.
+class _BarIcon extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  const _BarButton({
+  const _BarIcon({
     required this.icon,
     required this.tooltip,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    icon: Icon(icon, color: Colors.white, size: 22),
-    onPressed: onTap,
-  );
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      iconSize: 24,
+      padding: const EdgeInsets.all(9),
+      constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+      icon: Icon(icon, color: Colors.white),
+    );
+  }
 }
 
+/// The big white play / pause button in the middle of the capsule.
 class _ToolButton extends StatelessWidget {
   final IconData icon;
   final String label;

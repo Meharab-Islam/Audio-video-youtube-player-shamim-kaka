@@ -78,97 +78,93 @@ class _EqualizerSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Opacity(
-                  opacity: on ? 1 : 0.45,
-                  child: IgnorePointer(
-                    ignoring: !on,
-                    child: Column(
-                      children: [
-                        // Frequency response curve
-                        SizedBox(
-                          height: 64,
-                          child: CustomPaint(
-                            size: Size.infinite,
-                            painter: _CurvePainter(
-                              gains: eq.gains,
-                              color: s.primary,
-                              grid: s.outlineVariant,
-                            ),
+                  opacity: on ? 1 : 0.5,
+                  child: Column(
+                    children: [
+                      // Frequency response curve
+                      SizedBox(
+                        height: 64,
+                        child: CustomPaint(
+                          size: Size.infinite,
+                          painter: _CurvePainter(
+                            gains: eq.gains,
+                            color: s.primary,
+                            grid: s.outlineVariant,
                           ),
                         ),
-                        // Band sliders
-                        SizedBox(
-                          height: 200,
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < Equalizer.bands.length; i++)
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        _db(eq.gains[i]),
-                                        style: t.textTheme.labelSmall?.copyWith(
-                                          color: s.onSurfaceVariant,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
+                      ),
+                      // Band sliders
+                      SizedBox(
+                        height: 200,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < Equalizer.bands.length; i++)
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      _db(eq.gains[i]),
+                                      style: t.textTheme.labelSmall?.copyWith(
+                                        color: s.onSurfaceVariant,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
-                                      Expanded(
-                                        child: RotatedBox(
-                                          quarterTurns: 3,
-                                          child: SliderTheme(
-                                            data: SliderTheme.of(context)
-                                                .copyWith(
-                                                  trackHeight: 3,
-                                                  overlayShape:
-                                                      SliderComponentShape
-                                                          .noOverlay,
-                                                  thumbShape:
-                                                      const RoundSliderThumbShape(
-                                                        enabledThumbRadius: 7,
-                                                      ),
-                                                ),
-                                            child: Slider(
-                                              value: eq.gains[i],
-                                              min: -Equalizer.maxDb,
-                                              max: Equalizer.maxDb,
-                                              divisions: 48,
-                                              onChanged: (v) =>
-                                                  eq.setBand(i, v),
-                                              onChangeEnd: (_) => eq.commit(),
-                                            ),
+                                    ),
+                                    Expanded(
+                                      child: RotatedBox(
+                                        quarterTurns: 3,
+                                        child: SliderTheme(
+                                          data: SliderTheme.of(context)
+                                              .copyWith(
+                                                trackHeight: 3,
+                                                overlayShape:
+                                                    SliderComponentShape
+                                                        .noOverlay,
+                                                thumbShape:
+                                                    const RoundSliderThumbShape(
+                                                      enabledThumbRadius: 7,
+                                                    ),
+                                              ),
+                                          child: Slider(
+                                            value: eq.gains[i],
+                                            min: -Equalizer.maxDb,
+                                            max: Equalizer.maxDb,
+                                            divisions: 48,
+                                            onChanged: (v) => eq.setBand(i, v),
+                                            onChangeEnd: (_) => eq.commit(),
                                           ),
                                         ),
                                       ),
-                                      Text(
-                                        _hz(Equalizer.bands[i]),
-                                        style: t.textTheme.labelSmall?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                    ),
+                                    Text(
+                                      _hz(Equalizer.bands[i]),
+                                      style: t.textTheme.labelSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        _Knob(
-                          label: 'Bass boost',
-                          value: eq.bass,
-                          min: 0,
-                          max: 12,
-                          onChanged: eq.setBass,
-                        ),
-                        _Knob(
-                          label: 'Preamp',
-                          value: eq.preamp,
-                          min: -12,
-                          max: 12,
-                          onChanged: eq.setPreamp,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 8),
+                      _Knob(
+                        label: 'Bass boost',
+                        value: eq.bass,
+                        min: 0,
+                        max: 12,
+                        onChanged: eq.setBass,
+                      ),
+                      _Knob(
+                        label: 'Preamp',
+                        value: eq.preamp,
+                        min: -12,
+                        max: 12,
+                        onChanged: eq.setPreamp,
+                      ),
+                    ],
                   ),
                 ),
               ],

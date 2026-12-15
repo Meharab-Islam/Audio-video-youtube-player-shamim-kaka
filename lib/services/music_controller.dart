@@ -50,6 +50,7 @@ class MusicController extends ChangeNotifier {
   Player _create() {
     final p = Player();
     Equalizer.instance.attach(p);
+    Equalizer.instance.addListener(_applyVolume);
     p.stream.completed.listen((d) {
       if (d) _onCompleted();
     });
@@ -108,9 +109,15 @@ class MusicController extends ChangeNotifier {
     );
   }
 
+  /// Player volume: 100 x the equalizer's headroom/preamp gain.
+  Future<void> _applyVolume() =>
+      player.setVolume(muted ? 0 : 100 * Equalizer.instance.gainLinear);
+
   Future<void> _open() async {
     ready = false;
-    notifyListeners();
+    // start() can be called from a screen's initState, i.e. while widgets
+    // are building: notify after the current frame work, not inside it.
+    scheduleMicrotask(notifyListeners);
     final v = item!;
     String? url;
     try {
@@ -139,8 +146,9 @@ class MusicController extends ChangeNotifier {
       v.durationSec,
     );
     await openAt(player, Media(url), resume);
+    Equalizer.instance.reapply();
     await player.setRate(speed);
-    await player.setVolume(muted ? 0 : 100);
+    await _applyVolume();
     await player.play();
     await ensureAt(player, resume);
     final total = player.state.duration;
@@ -247,14 +255,14 @@ class MusicController extends ChangeNotifier {
 
   void toggleMute() {
     muted = !muted;
-    player.setVolume(muted ? 0 : 100);
+    _applyVolume();
     notifyListeners();
   }
 
   void unmute() {
     if (!muted) return;
     muted = false;
-    player.setVolume(100);
+    _applyVolume();
     notifyListeners();
   }
 

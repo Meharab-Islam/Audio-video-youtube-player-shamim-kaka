@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
@@ -48,6 +49,7 @@ class Equalizer extends ChangeNotifier {
   SharedPreferences? _prefs;
   Player? _player;
   Timer? _debounce;
+  String _applied = '';
 
   /// Called once with the music player; loads saved settings and applies them.
   Future<void> attach(Player p) async {
@@ -90,16 +92,19 @@ class Equalizer extends ChangeNotifier {
   void setBand(int i, double db) {
     gains[i] = db.clamp(-maxDb, maxDb).toDouble();
     preset = 'Custom';
+    enabled = true;
     _changed();
   }
 
   void setPreamp(double db) {
     preamp = db;
+    enabled = true;
     _changed();
   }
 
   void setBass(double db) {
     bass = db;
+    enabled = true;
     _changed();
   }
 
@@ -136,13 +141,11 @@ class Equalizer extends ChangeNotifier {
   }
 
   // -------------------------------------------------------------- engine
-  String _filter() {
-    if (!enabled || isFlat) return '';
+  /// Bass boost is a wide peak at 80 Hz: the phone's libmpv only contains
+  /// the plain `equalizer` filter (no `bass`, `volume` or `alimiter`), and a
+  /// missing filter makes mpv drop the audio completely.
+  List<String> _bands() {
     final parts = <String>[];
-    // Keep headroom so boosted bands do not clip: cut by the largest boost.
-    final peak = [0.0, bass, ...gains].reduce((a, b) => a > b ? a : b);
-    final pre = preamp - peak;
-    if (pre.abs() > 0.01) parts.add('volume=${pre.toStringAsFixed(2)}dB');
     for (var i = 0; i < bands.length; i++) {
       if (gains[i].abs() < 0.01) continue;
       parts.add(
@@ -150,19 +153,56 @@ class Equalizer extends ChangeNotifier {
       );
     }
     if (bass.abs() > 0.01) {
-      parts.add('bass=g=${bass.toStringAsFixed(2)}:f=100');
+      parts.add('equalizer=f=80:t=o:w=2:g=${bass.toStringAsFixed(2)}');
     }
-    parts.add('alimiter=limit=0.98');
+    return parts;
+  }
+
+  String _filter() {
+    if (!enabled || isFlat) return '';
+    final parts = _bands();
+    if (parts.isEmpty) return '';
     return 'lavfi=[${parts.join(',')}]';
+  }
+
+  /// Output level for the player's own volume (1.0 = unchanged). Boosted
+  /// bands lower it to keep headroom (no clipping); preamp raises or lowers
+  /// it. Done with the player volume because libmpv has no `volume` filter.
+  double get gainLinear {
+    if (!enabled || isFlat) return 1.0;
+    var peak = bass;
+    for (var i = 0; i < gains.length; i++) {
+      final g = gains[i] + (bands[i] <= 250 ? bass : 0);
+      if (g > peak) peak = g;
+    }
+    if (peak < 0) peak = 0;
+    final db = (preamp - peak).clamp(-24.0, 2.0);
+    return math.pow(10, db / 20).toDouble();
+  }
+
+  /// Re-send the filter to mpv (e.g. after a new song was opened).
+  void reapply() {
+    _applied = '\u0000';
+    _apply();
   }
 
   void _apply() {
     final native = _player?.platform;
     if (native is NativePlayer) {
       final f = _filter();
-      native.setProperty('af', f).catchError((e) {
-        debugPrint('[EQ] could not set filter: $e');
-      });
+      // Never touch mpv's filter chain when the equalizer is off and was
+      // never used: it cannot affect normal playback then.
+      if (f == _applied) return;
+      _applied = f;
+      native
+          .setProperty('af', f)
+          .then((_) async {
+            debugPrint('[EQ] af = ${await native.getProperty('af')}');
+          })
+          .catchError((e) {
+            _applied = '\u0000';
+            debugPrint('[EQ] could not set filter: $e');
+          });
     }
   }
 }
