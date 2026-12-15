@@ -120,16 +120,20 @@ class Storage extends ChangeNotifier {
   }
 
   // ---------- Playlists ----------
-  Future<void> createPlaylist(String name) async {
+  Future<void> createPlaylist(String name, {MediaKind? kind}) async {
     if (_playlists.any((p) => p.name == name)) return;
-    _playlists.add(Playlist(name: name));
+    _playlists.add(Playlist(name: name, kind: kind));
     await _savePlaylists();
   }
 
   Future<void> renamePlaylist(String oldName, String newName) async {
     final i = _playlists.indexWhere((p) => p.name == oldName);
     if (i < 0) return;
-    _playlists[i] = Playlist(name: newName, videos: _playlists[i].videos);
+    _playlists[i] = Playlist(
+      name: newName,
+      videos: _playlists[i].videos,
+      kind: _playlists[i].kind,
+    );
     await _savePlaylists();
   }
 
@@ -142,6 +146,7 @@ class Storage extends ChangeNotifier {
     final p = _playlists.firstWhere((p) => p.name == name);
     if (p.videos.any((e) => e.id == v.id)) return false;
     p.videos.add(v);
+    p.kind ??= v.isAudio ? MediaKind.audio : MediaKind.video;
     await _savePlaylists();
     return true;
   }

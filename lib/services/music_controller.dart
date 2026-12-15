@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 
 import '../models/video_item.dart';
 import 'background_audio.dart';
+import 'equalizer.dart';
 import 'player_open.dart';
 import 'settings.dart';
 import 'storage.dart';
@@ -48,6 +49,7 @@ class MusicController extends ChangeNotifier {
 
   Player _create() {
     final p = Player();
+    Equalizer.instance.attach(p);
     p.stream.completed.listen((d) {
       if (d) _onCompleted();
     });

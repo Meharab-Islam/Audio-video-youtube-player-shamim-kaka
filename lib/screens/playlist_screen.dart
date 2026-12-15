@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:photo_manager/photo_manager.dart';
 
 import '../models/video_item.dart';
 import '../services/storage.dart';
+import '../services/video_library.dart';
 import '../widgets/ui.dart';
 import '../widgets/video_tile.dart';
 import 'open_media.dart';
@@ -10,8 +12,33 @@ class PlaylistsPage extends StatelessWidget {
   const PlaylistsPage({super.key});
 
   Future<void> _create(BuildContext context) async {
+    final kind = await showDialog<MediaKind>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Playlist type'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, MediaKind.video),
+            child: const ListTile(
+              leading: Icon(Icons.movie_rounded),
+              title: Text('Video playlist'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, MediaKind.audio),
+            child: const ListTile(
+              leading: Icon(Icons.music_note_rounded),
+              title: Text('Audio playlist'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (kind == null || !context.mounted) return;
     final name = await askName(context);
-    if (name != null && name.isNotEmpty) Storage.instance.createPlaylist(name);
+    if (name != null && name.isNotEmpty) {
+      Storage.instance.createPlaylist(name, kind: kind);
+    }
   }
 
   @override
@@ -204,6 +231,28 @@ class PlaylistDetailScreen extends StatelessWidget {
         final t = Theme.of(context);
         return Scaffold(
           appBar: AppBar(),
+          floatingActionButton: FloatingActionButton.extended(
+            icon: const Icon(Icons.add_rounded),
+            label: Text(
+              p?.type == MediaKind.audio
+                  ? 'Add songs'
+                  : p?.type == MediaKind.video
+                  ? 'Add videos'
+                  : 'Add videos / songs',
+            ),
+            onPressed: () async {
+              final n = await Navigator.of(context).push<int>(
+                MaterialPageRoute(
+                  fullscreenDialog: true,
+                  builder: (_) =>
+                      _AddToPlaylistPicker(name: name, type: p?.type),
+                ),
+              );
+              if (n != null && n > 0 && context.mounted) {
+                showToast(context, 'Added $n to "$name"');
+              }
+            },
+          ),
           body: vids.isEmpty
               ? const EmptyState(
                   icon: Icons.playlist_add_rounded,
@@ -256,7 +305,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                       ),
                     ),
                     SliverPadding(
-                      padding: const EdgeInsets.only(bottom: 24),
+                      padding: const EdgeInsets.only(bottom: 96),
                       sliver: SliverReorderableList(
                         itemCount: vids.length,
                         onReorderItem: (o, n) =>
@@ -296,6 +345,164 @@ class PlaylistDetailScreen extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+/// Multi-select picker: tick videos and songs from the phone, add them all.
+class _AddToPlaylistPicker extends StatefulWidget {
+  final String name;
+
+  /// Which list to show: songs, videos, or both when the type is unknown.
+  final MediaKind? type;
+  const _AddToPlaylistPicker({required this.name, this.type});
+
+  @override
+  State<_AddToPlaylistPicker> createState() => _AddToPlaylistPickerState();
+}
+
+class _AddToPlaylistPickerState extends State<_AddToPlaylistPicker> {
+  bool _loading = true;
+  bool _denied = false;
+  List<VideoItem> _videos = [];
+  List<VideoItem> _songs = [];
+  final Map<String, VideoItem> _picked = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final t = widget.type;
+    final vOk = t == MediaKind.audio
+        ? false
+        : await VideoLibrary.requestPermission();
+    final aOk = t == MediaKind.video
+        ? false
+        : await VideoLibrary.requestPermission(type: RequestType.audio);
+    if (!vOk && !aOk) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _denied = true;
+        });
+      }
+      return;
+    }
+    final videos = vOk ? await VideoLibrary.loadAll() : <VideoItem>[];
+    final songs = aOk ? await VideoLibrary.loadAudio() : <VideoItem>[];
+    if (!mounted) return;
+    setState(() {
+      _videos = videos;
+      _songs = songs;
+      _loading = false;
+    });
+  }
+
+  Future<void> _done() async {
+    final storage = Storage.instance;
+    var added = 0;
+    for (final v in _picked.values) {
+      if (await storage.addToPlaylist(widget.name, v)) added++;
+    }
+    if (mounted) Navigator.pop(context, added);
+  }
+
+  Widget _list(List<VideoItem> items, String empty) {
+    if (items.isEmpty) {
+      return EmptyState(icon: Icons.search_off_rounded, title: empty);
+    }
+    final inList = Storage.instance.playlists
+        .where((p) => p.name == widget.name)
+        .expand((p) => p.videos.map((v) => v.id))
+        .toSet();
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: items.length,
+      itemBuilder: (_, i) {
+        final v = items[i];
+        final already = inList.contains(v.id);
+        return CheckboxListTile(
+          value: already || _picked.containsKey(v.id),
+          onChanged: already
+              ? null
+              : (on) => setState(() {
+                  if (on == true) {
+                    _picked[v.id] = v;
+                  } else {
+                    _picked.remove(v.id);
+                  }
+                }),
+          controlAffinity: ListTileControlAffinity.trailing,
+          secondary: VideoThumb(video: v, width: 72, height: 48),
+          title: Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: already ? const Text('Already in playlist') : null,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.type;
+    final title = Text(
+      t == MediaKind.audio
+          ? 'Add songs'
+          : t == MediaKind.video
+          ? 'Add videos'
+          : 'Add to "${widget.name}"',
+    );
+    final actions = [
+      TextButton(
+        onPressed: _picked.isEmpty ? null : _done,
+        child: Text(_picked.isEmpty ? 'Add' : 'Add (${_picked.length})'),
+      ),
+    ];
+    Widget msg(IconData i, String t, String m) =>
+        EmptyState(icon: i, title: t, message: m);
+    final denied = msg(
+      Icons.lock_outline_rounded,
+      'Permission needed',
+      'Allow media access to pick items.',
+    );
+    if (t != null) {
+      return Scaffold(
+        appBar: AppBar(title: title, actions: actions),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _denied
+            ? denied
+            : t == MediaKind.audio
+            ? _list(_songs, 'No songs found')
+            : _list(_videos, 'No videos found'),
+      );
+    }
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: title,
+          actions: actions,
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Videos'),
+              Tab(text: 'Songs'),
+            ],
+          ),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _denied
+            ? denied
+            : TabBarView(
+                children: [
+                  _list(_videos, 'No videos found'),
+                  _list(_songs, 'No songs found'),
+                ],
+              ),
+      ),
     );
   }
 }

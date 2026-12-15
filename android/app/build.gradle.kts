@@ -30,8 +30,19 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // Compress the native libraries inside the APK (libmpv, libflutter,
+        // libapp are ~30 MB uncompressed). Android extracts them on install.
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
+            // Shrink code and resources to keep the APK small.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

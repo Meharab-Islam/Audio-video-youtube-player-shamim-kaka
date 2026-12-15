@@ -330,6 +330,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   // ============================================================ gestures
+  // Heights of the control bars; gestures ignore these zones while shown.
+  static const double _topBarHeight = 56;
+  static const double _bottomBarHeight = 112;
+
   Offset? _doubleTapAt;
 
   void _onDoubleTap(double width) {
@@ -655,22 +659,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       color: Colors.white24,
                     ),
                   ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _toggleControls,
-                  onDoubleTapDown: (d) => _doubleTapAt = d.localPosition,
-                  onDoubleTap: () => _onDoubleTap(box.maxWidth),
-                  onVerticalDragStart: (d) => _onVDragStart(d, box.maxWidth),
-                  onVerticalDragUpdate: (d) => _onVDragUpdate(d, box.maxHeight),
-                  onVerticalDragEnd: (_) => _onDragEnd(),
-                  onVerticalDragCancel: _onDragEnd,
-                  onHorizontalDragStart: _onHDragStart,
-                  onHorizontalDragUpdate: (d) =>
-                      _onHDragUpdate(d, box.maxWidth),
-                  onHorizontalDragEnd: (_) => _onDragEnd(),
-                  onHorizontalDragCancel: _onDragEnd,
-                  onLongPressStart: (_) => _onLongPressStart(),
-                  onLongPressEnd: (_) => _onLongPressEnd(),
+                // Gestures only work on the video itself: while the controls
+                // are showing, the title bar (top) and the seek bar / bottom
+                // row are left out so touches there never seek, change the
+                // volume or brightness, or toggle the controls.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _controlsVisible && !_locked
+                      ? MediaQuery.viewPaddingOf(context).top + _topBarHeight
+                      : 0,
+                  bottom: _controlsVisible && !_locked
+                      ? MediaQuery.viewPaddingOf(context).bottom +
+                            _bottomBarHeight
+                      : 0,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggleControls,
+                    onDoubleTapDown: (d) => _doubleTapAt = d.localPosition,
+                    onDoubleTap: () => _onDoubleTap(box.maxWidth),
+                    onVerticalDragStart: (d) => _onVDragStart(d, box.maxWidth),
+                    onVerticalDragUpdate: (d) =>
+                        _onVDragUpdate(d, box.maxHeight),
+                    onVerticalDragEnd: (_) => _onDragEnd(),
+                    onVerticalDragCancel: _onDragEnd,
+                    onHorizontalDragStart: _onHDragStart,
+                    onHorizontalDragUpdate: (d) =>
+                        _onHDragUpdate(d, box.maxWidth),
+                    onHorizontalDragEnd: (_) => _onDragEnd(),
+                    onHorizontalDragCancel: _onDragEnd,
+                    onLongPressStart: (_) => _onLongPressStart(),
+                    onLongPressEnd: (_) => _onLongPressEnd(),
+                  ),
                 ),
                 // Buffering spinner
                 StreamBuilder<bool>(

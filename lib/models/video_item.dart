@@ -79,16 +79,29 @@ class Playlist {
   final String name;
   final List<VideoItem> videos;
 
-  Playlist({required this.name, List<VideoItem>? videos})
+  /// [MediaKind.audio] for a song playlist, [MediaKind.video] for a video
+  /// one, null for old playlists whose type is not known yet.
+  MediaKind? kind;
+
+  Playlist({required this.name, List<VideoItem>? videos, this.kind})
     : videos = videos ?? [];
+
+  /// The type of this playlist, guessed from its content if not set.
+  MediaKind? get type {
+    if (kind != null) return kind;
+    if (videos.isEmpty) return null;
+    return videos.first.isAudio ? MediaKind.audio : MediaKind.video;
+  }
 
   Map<String, dynamic> toJson() => {
     'name': name,
+    'kind': kind?.name,
     'videos': videos.map((v) => v.toJson()).toList(),
   };
 
   factory Playlist.fromJson(Map<String, dynamic> j) => Playlist(
     name: j['name'] as String,
+    kind: MediaKind.values.asNameMap()[j['kind']],
     videos: (j['videos'] as List)
         .map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e)))
         .toList(),

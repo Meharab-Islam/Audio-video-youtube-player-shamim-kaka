@@ -406,7 +406,10 @@ Future<void> showAddToPlaylist(BuildContext context, VideoItem video) async {
                 onTap: () async {
                   final name = await askName(ctx);
                   if (name != null && name.isNotEmpty) {
-                    await storage.createPlaylist(name);
+                    await storage.createPlaylist(
+                      name,
+                      kind: video.isAudio ? MediaKind.audio : MediaKind.video,
+                    );
                     await storage.addToPlaylist(name, video);
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (context.mounted) {

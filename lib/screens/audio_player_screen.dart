@@ -5,7 +5,9 @@ import 'package:media_kit/media_kit.dart';
 import 'package:volume_controller/volume_controller.dart';
 
 import '../widgets/art_image.dart';
+import '../widgets/equalizer_sheet.dart';
 import '../models/video_item.dart';
+import '../services/equalizer.dart';
 import '../services/music_controller.dart';
 import '../utils/format.dart';
 import '../widgets/ui.dart';
@@ -460,6 +462,15 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> {
               icon: Icons.speed_rounded,
               label: _speed == 1.0 ? 'Speed' : '${_speed}x',
               active: _speed != 1.0,
+            ),
+          ),
+          ListenableBuilder(
+            listenable: Equalizer.instance,
+            builder: (_, _) => _AudioTool(
+              icon: Icons.equalizer_rounded,
+              label: 'EQ',
+              active: Equalizer.instance.enabled && !Equalizer.instance.isFlat,
+              onTap: () => showEqualizer(context),
             ),
           ),
           _AudioTool(
